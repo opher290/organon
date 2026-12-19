@@ -1,0 +1,76 @@
+name: Tests
+
+# Every Lua test in tools/tests with LuaJIT (Lua 5.1, like WoW), Luacheck, and at least 80% Lua line
+# coverage on pull requests: the same bar FlareUI's own CI sets, so a feature can move upstream as is.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Lua tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      LUACOV_CONFIG: tools/.luacov
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install LuaJIT
+        uses: leafo/gh-actions-lua@v13
+        with:
+          luaVersion: "luajit-2.1"
+
+      - name: Install LuaRocks
+        uses: leafo/gh-actions-luarocks@v6
+
+      - name: Install LuaCov
+        run: |
+          luarocks install luacov 0.17.0-1
+          luarocks install luafilesystem 1.8.0-1
+
+      - name: Run tests
+        shell: bash
+        run: |
+          failed=()
+          for test in tools/tests/*.lua; do
+            printf '\nRunning %s\n' "$test"
+            luajit -joff -lluacov "$test" || failed+=("$test")
+          done
+          if (( ${#failed[@]} > 0 )); then
+            printf '::error title=Lua test failed::%s\n' "${failed[@]}"
+            exit 1
+          fi
+
+      - name: Check Lua coverage
+        shell: bash
+        run: |
+          luacov
+          read -r _ covered missed percent < <(grep '^Total ' luacov.report.out)
+          printf '### Lua line coverage\n\n**%s** (%s of %s lines)\n' "$percent" "$covered" "$((covered + missed))" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "${{ github.event_name }}" == pull_request ]] && (( covered * 100 < (covered + missed) * 80 )); then
+            printf '::error title=Lua coverage below 80%%::Covered %s of %s lines.\n' "$covered" "$((covered + missed))"
+            exit 1
+          fi
+
+  lint:
+    name: Lua lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Run Luacheck
+        uses: lunarmodules/luacheck@v1.2.0
+        with:
+          args: --config tools/.luacheckrc .

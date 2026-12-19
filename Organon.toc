@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: Organon
+## Notes: Testbed for FlareUI features on their way upstream. Not part of FlareUI.
+## Version: 0.1.0
+## Dependencies: FlareUI
+## SavedVariables: Organon_DB
+## Category: User Interface
+
+# Localization (before anything that builds labels as it loads)
+Locales\Locale.lua
+
+Core.lua
+
+# Modules
+Modules\CooldownManagerHide.lua
+
+# Settings
+Settings\Commands.lua

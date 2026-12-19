@@ -1,0 +1,5 @@
+return {
+    -- Include first-party addon Lua, even files no test loads.
+    include = { "^[^/]+$", "^Modules/", "^Settings/", "^Locales/" },
+    includeuntestedfiles = true,
+}
