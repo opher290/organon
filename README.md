@@ -35,8 +35,8 @@ Copy the `Organon` folder into your WoW Forever `Interface\AddOns\` folder.
 
 ## look
 
-Teal orb, gold ring, dark ground. Blizzard colours, Blizzard materials. Nothing loud.
-See [`assets/`](assets/).
+Teal orb, gold ring, brushed paint and bevelled metal, after the game's own action bar frames. Nothing loud.
+Painted teal ground, hand-struck gold frame, the orb in the middle. `tools/make-logo.py` redraws it. See [`assets/`](assets/).
 
 ## license
 
