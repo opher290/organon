@@ -5,20 +5,19 @@
 
 ---
 
-organon is an addon for world of warcraft: forever. it is built from blizzard's own atlas, fonts, sounds and
-templates, so it sits in the interface as if it had always been there. it changes a few things the way they
-probably should have gone in the first place, and then it gets out of the way.
+organon is an addon for world of warcraft: forever. it is built exclusively from blizzard's own ui atlas, so
+it looks and feels as though it were part of the game, and it tweaks things in the ways they should have been.
 
 wow forever stuff made with claude. built from the source, made to look native.
 
 ## the name
 
 *organon* (/ˈɔːr.ɡə.nɒn/ · or-guh-non), from the ancient greek ὄργανον, órganon: "instrument," "tool,"
-"organ of sense." it is the old title given to aristotle's treatises on logic. not a doctrine, only the apparatus
-you reach for when you want to think clearly.
+"organ of sense." it is the traditional title of aristotle's treatises on logic and method. in philosophy it was
+never a doctrine so much as the apparatus used to think clearly.
 
-this is an apparatus too. it doesn't ask for attention. it sits in the interface, and the interface gets a
-little closer to what it was meant to be.
+here it is a native-feeling addon, refining the interface along the lines it was always meant to follow. it
+doesn't ask for attention. our motto is the same as the name's quiet claim: *an instrument of intuition.*
 
 ## what's in it
 
@@ -26,10 +25,7 @@ everything is off until you turn it on. `/organon` opens the settings.
 
 ### settings
 
-a window in the manner of blizzard's own settings: brown category headers, a list of pages, the page beside it.
-when flareui is loaded it takes on flareui's look instead, drawn from the same blizzard textures. flareui is
-never required. every option carries a small preview of what it changes, and a line saying what it needs and
-what it defaults to.
+a window in the manner of blizzard's own settings, or flareui's when flareui is loaded. flareui is never required.
 
 ### looking for group
 
