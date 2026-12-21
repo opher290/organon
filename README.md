@@ -33,11 +33,6 @@ Everything is opt-in. No telemetry. No custom art.
 
 Copy the `Organon` folder into your WoW Forever `Interface\AddOns\` folder.
 
-## look
-
-Teal orb, gold ring, brushed paint and bevelled metal, after the game's own action bar frames. Nothing loud.
-Painted teal ground, hand-struck gold frame, the orb in the middle. `tools/make-logo.py` redraws it. See [`assets/`](assets/).
-
 ## license
 
 GPL-3.0-or-later. See `LICENSE`.
