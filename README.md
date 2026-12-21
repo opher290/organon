@@ -22,12 +22,13 @@ a little more the way they were meant to be.
 
 ## what's in it
 
-- A settings hub, styled after Blizzard's own (`/organon`).
-- Looking for Group: wider window, inline filters, playstyle in the gear menu.
-- Junk: a small window for marking and clearing what you don't need.
-- Looks like FlareUI when FlareUI is loaded. Needs nothing from it.
+Everything is off until you turn it on. `/organon` opens the settings.
 
-Everything is opt-in. No telemetry. No custom art.
+- **Settings:** a window in the style of Blizzard's own, or FlareUI's when FlareUI is loaded. Each option has a small preview.
+- **Looking for Group:** filters for the stock Group Browser. Playstyle in the gear menu, plus a filter button in the `Groups` and `Players` headers (roles, classes, a fresh run).
+- **Junk:** a small window listing your cheapest junk. Ctrl + click deletes a stack, and a white or marked item takes a second click.
+
+No telemetry. No custom art.
 
 ## install
 
