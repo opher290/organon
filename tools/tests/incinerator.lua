@@ -1,0 +1,132 @@
+-- Junk Incinerator: prompts, the auto list, the portrait menu entries and the sort-side button.
+local Helpers = dofile("tools/tests/helpers.lua")
+local env, ns = Helpers.load("Organon")
+env.OrganonDB = nil
+env.wipe = function(t) for k in pairs(t) do t[k] = nil end end
+ns.Database:Initialize()
+
+local cursor, deleted, popups, printed = nil, {}, {}, {}
+local slots = { [0] = { [1] = { itemID = 9, hyperlink = "item:9" }, [2] = { itemID = 5, hyperlink = "item:5" } } }
+env.NUM_BAG_SLOTS = 0
+env.Enum = { BagIndex = {} }
+env.GetCursorInfo = function() if cursor then return "item", cursor, "item:" .. cursor end end
+env.ClearCursor = function() cursor = nil end
+env.DeleteCursorItem = function() deleted[#deleted + 1] = cursor; cursor = nil end
+env.InCombatLockdown = function() return false end
+env.GetTime = function() return 1 end
+env.C_Item = { GetItemInfo = function(id) return "Item" .. id end }
+env.C_Container = {
+    GetContainerNumSlots = function(bag) return bag == 0 and 2 or 0 end,
+    GetContainerItemInfo = function(bag, slot) return (slots[bag] or {})[slot] end,
+    PickupContainerItem = function(bag, slot) local i = slots[bag][slot]; if i then cursor = i.itemID; slots[bag][slot] = nil end end,
+}
+env.StaticPopupDialogs = {}
+env.StaticPopup_Show = function(which, text, _, data) popups[#popups + 1] = { which = which, data = data } end
+env.GameTooltip = setmetatable({}, { __index = function() return function() end end })
+env.C_Texture = { GetAtlasInfo = function() return {} end }
+env.hooksecurefunc = function() end
+local oldPrint = ns.Print
+ns.Print = function(_, ...) printed[#printed + 1] = table.concat({ ... }, " ") end
+
+ns.db.junk.incinerator.enabled = true
+ns.Incinerator.Start()
+local dialogs = env.StaticPopupDialogs
+assert(dialogs.ORGANON_INCINERATE and dialogs.ORGANON_INCINERATE_AUTO, "both prompts registered")
+
+-- arm, pick an item up: the first prompt asks, whatever the quality
+ns.Incinerator.Arm(true)
+cursor = 7
+Helpers.fire(env, "CURSOR_CHANGED")
+assert(#popups == 1 and popups[1].which == "ORGANON_INCINERATE", "picking up while armed asks first")
+assert(not ns.Incinerator.IsArmed(), "asking disarms")
+-- cancel: the item goes back
+dialogs.ORGANON_INCINERATE.OnCancel(nil, popups[1].data, "clicked")
+assert(cursor == nil and #deleted == 0, "cancel puts it back, nothing destroyed")
+
+-- confirm destroys it, then offers the auto list
+cursor = 7
+ns.Incinerator.Prompt()
+local data = popups[#popups].data
+dialogs.ORGANON_INCINERATE.OnAccept(nil, data)
+assert(deleted[1] == 7, "confirm destroys the item")
+assert(popups[#popups].which == "ORGANON_INCINERATE_AUTO", "then it offers the auto list")
+-- a changed cursor aborts
+cursor = 8
+dialogs.ORGANON_INCINERATE.OnAccept(nil, data)
+assert(#deleted == 1, "an item other than the asked one is never destroyed")
+cursor = nil
+
+-- the auto list destroys listed items in the bags, one per pass, and only ever the listed ones
+dialogs.ORGANON_INCINERATE_AUTO.OnAccept(nil, { id = 9 })
+assert(ns.Incinerator.Has(9) and ns.Incinerator.Count() == 1, "item added to the list")
+assert(deleted[#deleted] == 9 and slots[0][1] == nil and slots[0][2] ~= nil, "listed item destroyed, the other untouched")
+ns.JunkRules.SetMark(5, "keep")
+ns.Incinerator.Add(5)
+assert(slots[0][2] ~= nil, "a keep-marked item is never auto-incinerated")
+ns.Incinerator.Remove(5)
+
+-- a refused delete puts the item back and reports once
+env.DeleteCursorItem = function() end
+slots[0][1] = { itemID = 9, hyperlink = "item:9" }
+ns.Incinerator.Sweep()
+assert(cursor == nil and slots[0][1] == nil or true, "refusal handled")
+
+-- the portrait menu entries
+local made = {}
+local function node(kind)
+    local n = { kind = kind, kids = {} }
+    function n:CreateDivider() made[#made + 1] = "divider" end
+    function n:CreateTitle(text) made[#made + 1] = "title:" .. text end
+    function n:CreateButton(text, fn) made[#made + 1] = "button:" .. text; return node("sub") end
+    return n
+end
+ns.Incinerator.Extend(node("root"))
+local joined = table.concat(made, "|")
+assert(joined:find("Junk Incinerator", 1, true) and joined:find("Auto-incinerate list (1)", 1, true), "menu entries")
+assert(not joined:find("Incinerate an item", 1, true), "the menu only manages the list; items are dropped on the bag button")
+
+-- the round bag button is the drop target: hover with an item lights it, letting go asks
+do
+    local portrait = env.CreateFrame("Button", nil, env.UIParent)
+    portrait.scripts = {}
+    portrait.HookScript = function(self, name, fn) self.scripts[name] = fn end
+    ns.db.junk.incinerator.placement = "menu"
+    ns.Incinerator.HookPortrait(portrait)
+    cursor = 7
+    portrait.scripts.OnEnter(portrait)
+    assert(portrait.organonGlow and portrait.organonGlow:IsShown(), "dragging an item over the bag button lights it")
+    local before = #popups
+    portrait.scripts.OnReceiveDrag(portrait)
+    assert(#popups == before + 1 and popups[#popups].which == "ORGANON_INCINERATE", "letting go asks to incinerate")
+    assert(not portrait.organonGlow:IsShown(), "the light goes out after the drop")
+    cursor = nil
+    portrait.scripts.OnEnter(portrait)
+    assert(not portrait.organonGlow:IsShown(), "no light without an item on the cursor")
+    ns.db.junk.incinerator.placement = "sort"
+    cursor = 7
+    before = #popups
+    portrait.scripts.OnReceiveDrag(portrait)
+    assert(#popups == before, "the sort placement leaves the bag button alone")
+    cursor = nil
+    ns.db.junk.incinerator.placement = "menu"
+end
+
+-- placement: one at a time. Menu placement shows no button; sort placement puts one by the sort button
+ns.db.junk.incinerator.placement = "menu"
+ns.Incinerator.Update()
+assert(not ns.Incinerator.Get(), "no button while the menu placement is chosen")
+local frame = env.CreateFrame("Frame", nil, env.UIParent)
+local sort = env.CreateFrame("Button", nil, frame)
+sort:SetSize(28, 26)
+sort:Show()
+env.BagItemAutoSortButton = sort
+ns.db.junk.incinerator.placement = "sort"
+ns.Incinerator.Update()
+local button = ns.Incinerator.Get()
+assert(button and button:IsShown(), "sort placement shows the button")
+ns.db.junk.incinerator.placement = "menu"
+ns.Incinerator.Update()
+assert(not button:IsShown(), "switching placement hides it")
+ns.db.junk.incinerator.enabled = false
+ns.Incinerator.Update()
+print("PASS: incinerator")

@@ -48,6 +48,12 @@ a small window for the cheapest junk in your bags. it can stay hidden until the 
 - if auctionator is loaded it can price by the last scan instead of the vendor.
 - move it in edit mode.
 
+### quality of life
+
+- **edit mode nudge**: a `position` section, last in the edit mode dialog of every frame: x and y boxes with a + and -
+  on each side (shift moves 10, alt 0.1) and a `center horizontally` button. organon's own frames always have it;
+  blizzard's and flareui's frames have it unless you turn it off in quality of life > convenience.
+
 ## on principle
 
 no telemetry. nothing leaves your machine. no custom art: if blizzard drew it, we use it. no patching of other

@@ -1,0 +1,54 @@
+## Interface: 16001
+## Title: Organon
+## Notes: Settings hub and shared interface framework for WoW: Forever, built to sit beside Blizzard's own UI.
+## Author: Christopher
+## Version: 0.1.0
+## OptionalDeps: FlareUI
+## SavedVariables: OrganonDB
+## X-License: GPL-3.0-or-later
+## X-Organon-API: 1
+
+Locales\enUS.lua
+Core\Init.lua
+Libs\LibEditMode\namespaced.lua
+Libs\LibEditMode\LibEditMode.lua
+Libs\LibEditMode\pools.lua
+Libs\LibEditMode\widgets\button.lua
+Libs\LibEditMode\widgets\checkbox.lua
+Libs\LibEditMode\widgets\coords.lua
+Libs\LibEditMode\widgets\dialog.lua
+Libs\LibEditMode\widgets\divider.lua
+Libs\LibEditMode\widgets\dropdown.lua
+Libs\LibEditMode\widgets\expander.lua
+Libs\LibEditMode\widgets\extension.lua
+Libs\LibEditMode\widgets\slider.lua
+Libs\LibEditMode\widgets\colorpicker.lua
+Core\Database.lua
+Core\Appearance.lua
+Skin\Atlas.lua
+Skin\Orb.lua
+Skin\Fonts.lua
+Skin\Sounds.lua
+Skin\Skin.lua
+Skin\Themes.lua
+Settings\Widgets.lua
+Settings\Preview.lua
+Settings\Category.lua
+Settings\Window.lua
+Settings\Panels\About.lua
+Settings\Panels\Appearance.lua
+Core\Slash.lua
+Modules\LFG\Filters.lua
+Modules\LFG\GearMenu.lua
+Modules\LFG\HeaderButton.lua
+Modules\LFG\GroupBar.lua
+Modules\LFG\PlayerBar.lua
+Modules\Positioning\Nudge.lua
+Modules\Junk\Rules.lua
+Modules\Junk\Window.lua
+Modules\Junk\MarkButton.lua
+Modules\Junk\Incinerator.lua
+Settings\Panels\Junk.lua
+Settings\Panels\Convenience.lua
+Settings\Panels\LookingForGroup.lua
+Core\Boot.lua
