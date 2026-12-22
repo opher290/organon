@@ -21,7 +21,7 @@ doesn't ask for attention. our motto is the same as the name's quiet claim: *an 
 
 ## what's in it
 
-almost everything is off until you turn it on. `/organon` opens the settings.
+everything is off until you turn it on. `/organon` opens the settings.
 
 ### settings
 
@@ -58,7 +58,7 @@ destroyed the moment it reaches your bags. it lives in the bag's portrait menu, 
 
 edit mode nudge: a `position` section in the edit mode settings of blizzard's and flareui's frames. x and y
 boxes with a minus and plus on each side, a step of 1, 10 or 0.1 pixel, and a button to centre sideways.
-this one is on by default.
+an option, turned on in quality of life > convenience.
 
 ## on principle
 
