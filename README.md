@@ -21,7 +21,7 @@ doesn't ask for attention. our motto is the same as the name's quiet claim: *an 
 
 ## what's in it
 
-everything is off until you turn it on. `/organon` opens the settings.
+almost everything is off until you turn it on. `/organon` opens the settings.
 
 ### settings
 
@@ -37,22 +37,28 @@ filters for the stock group browser. no second list, no new art. the browser sta
   the header keeps count of what is on.
 - a filter button in the `players` header: tank, healer, damage, and which classes to show.
 
-### junk
+### bags & looting
 
-a small window for the cheapest junk in your bags. it can stay hidden until the bags are nearly full.
+a small window for the cheapest junk in your bags. it can stay hidden until the bags are nearly full. scale,
+spacing and the rest are in edit mode.
 
 - ctrl + click deletes a stack.
 - a white or marked item turns red on the first click and goes on the second.
 - middle click hides an item for good.
 - grey items only by default. green and better are never listed. quest items and equipment sets are left alone.
 - if auctionator is loaded it can price by the last scan instead of the vendor.
-- move it in edit mode.
+
+marking is a key click on an item in your bags, loot or a chat link: once for junk, twice to keep, a third time
+clears it. with flareui's bags there is also a small coin button for it.
+
+the incinerator destroys an item on purpose, always after a confirmation, and can remember what should be
+destroyed the moment it reaches your bags. it lives in the bag's portrait menu, or beside the sort button.
 
 ### quality of life
 
-- **edit mode nudge**: a `position` section, last in the edit mode dialog of every frame: x and y boxes with a + and -
-  on each side (shift moves 10, alt 0.1) and a `center horizontally` button. organon's own frames always have it;
-  blizzard's and flareui's frames have it unless you turn it off in quality of life > convenience.
+edit mode nudge: a `position` section in the edit mode settings of blizzard's and flareui's frames. x and y
+boxes with a minus and plus on each side, a step of 1, 10 or 0.1 pixel, and a button to centre sideways.
+this one is on by default.
 
 ## on principle
 
