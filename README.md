@@ -36,14 +36,10 @@ filters for the stock group browser. no second list, no new art. the browser sta
   available, has a tank, has a healer, no bosses defeated), players (tank, healer, damage, and which classes
   to show) and playstyle.
 
-<p align="center"><img src="assets/screenshots/lfg-filter.png" width="460" alt="the filter button in the group browser"></p>
-
 ### bags & looting
 
 a small window for the cheapest junk in your bags. scale, icon size, spacing, growth, fading and the rest are in
 edit mode, in the window's own settings.
-
-<p align="center"><img src="assets/screenshots/junk-window.png" width="340" alt="the junk window"></p>
 
 - ctrl + click deletes a stack.
 - a white or marked item turns red on the first click and goes on the second.
