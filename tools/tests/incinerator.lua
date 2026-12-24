@@ -82,7 +82,8 @@ local function node(kind)
 end
 ns.Incinerator.Extend(node("root"))
 local joined = table.concat(made, "|")
-assert(joined:find("Junk Incinerator", 1, true) and joined:find("Auto-incinerate list (1)", 1, true), "menu entries")
+assert(joined:find("Junk Incinerator", 1, true) and joined:find("Manage list (1)...", 1, true), "the menu is one link to the lists")
+assert(not joined:find("Auto-incinerate list", 1, true) and select(2, joined:gsub("button:", "")) == 1, "the menu holds no list, only the link")
 assert(not joined:find("Incinerate an item", 1, true), "the menu only manages the list; items are dropped on the bag button")
 
 -- the round bag button is the drop target: hover with an item lights it, letting go asks
@@ -129,4 +130,25 @@ ns.Incinerator.Update()
 assert(not button:IsShown(), "switching placement hides it")
 ns.db.junk.incinerator.enabled = false
 ns.Incinerator.Update()
+
+-- the lists: every list reads and changes in one place
+do
+    local Lists = ns.JunkLists
+    ns.db.junk.incinerator.list[40] = true
+    ns.JunkRules.SetMark(41, "junk")
+    ns.JunkRules.SetMark(42, "keep")
+    ns.db.junk.hidden[43] = true
+    assert(#Lists.Ids("auto") >= 1 and Lists.Ids("junk")[1] == 41 and Lists.Ids("keep")[1] == 42 and Lists.Ids("hidden")[1] == 43, "each list reads its own items")
+    Lists.Remove("junk", 41)
+    assert(#Lists.Ids("junk") == 0, "remove takes an item off")
+    Lists.Add("keep", 44)
+    assert(ns.JunkRules.GetMark(44) == "keep", "add marks it")
+    local before = #popups
+    Lists.Add("auto", 45)
+    assert(#popups == before + 1 and popups[#popups].which == "ORGANON_INCINERATE_AUTO" and not ns.Incinerator.Has(45), "adding to the auto list asks first")
+    Lists.Clear("keep")
+    assert(#Lists.Ids("keep") == 0, "clear empties the list")
+    local name, icon, quality = Lists.Info(40)
+    assert(name and icon and quality, "item info")
+end
 print("PASS: incinerator")

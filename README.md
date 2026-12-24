@@ -31,16 +31,15 @@ a window in the manner of blizzard's own settings, or flareui's when flareui is 
 
 filters for the stock group browser. no second list, no new art. the browser stays the browser.
 
-- the gear menu gains a playstyle filter, a reset, and two toggles for the buttons below. it sits under
-  `show all level ranges`, where you would look for it.
-- a filter button in the `groups` header: role available, has a tank, has a healer, no bosses defeated.
-  the header keeps count of what is on.
-- a filter button in the `players` header: tank, healer, damage, and which classes to show.
+- gear menu filters: a playstyle filter and a reset, under `show all level ranges`, where you would look for it.
+- inline filter: a filter button in the toolbar beside the activity dropdown. its menu holds groups (role
+  available, has a tank, has a healer, no bosses defeated), players (tank, healer, damage, and which classes
+  to show) and playstyle.
 
 ### bags & looting
 
-a small window for the cheapest junk in your bags. it can stay hidden until the bags are nearly full. scale,
-spacing and the rest are in edit mode.
+a small window for the cheapest junk in your bags. scale, icon size, spacing, growth, fading and the rest are in
+edit mode, in the window's own settings.
 
 - ctrl + click deletes a stack.
 - a white or marked item turns red on the first click and goes on the second.
@@ -51,14 +50,18 @@ spacing and the rest are in edit mode.
 marking is a key click on an item in your bags, loot or a chat link: once for junk, twice to keep, a third time
 clears it. with flareui's bags there is also a small coin button for it.
 
-the incinerator destroys an item on purpose, always after a confirmation, and can remember what should be
-destroyed the moment it reaches your bags. it lives in the bag's portrait menu, or beside the sort button.
+the incinerator destroys an item on purpose, always after a confirmation, and can remember what should go the
+moment it reaches your bags. it lives in the bag's portrait menu, or beside the sort button.
+
+lists keeps all of it in one place: auto-incinerate, marked as junk, marked to keep, hidden from the window.
+drop an item on the box to add it, take one off with its red cross.
 
 ### quality of life
 
-edit mode nudge: a `position` section in the edit mode settings of blizzard's and flareui's frames. x and y
-boxes with a minus and plus on each side, a step of 1, 10 or 0.1 pixel, and a button to centre sideways.
-an option, turned on in quality of life > convenience.
+edit mode nudge: positioning controls for the frame you select in edit mode, on blizzard's and flareui's frames.
+x and y in pixels from the centre of the screen, arrow keys (1 pixel, shift 10), and undo. a few extras, each
+its own option: distance between (the free space to the next frame), center h and center v, and a mirror
+helper. an option, turned on in quality of life > convenience.
 
 ## on principle
 

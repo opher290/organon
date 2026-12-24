@@ -163,9 +163,8 @@ previews.incMenu = P.New(function(canvas)
         { text = L["Backpack"], kind = "submenu" }, { text = L["Bag 1"], kind = "submenu" },
         { kind = "divider" }, { text = L["Convert to separate bags"], kind = "button" },
     }
-    local count = ns.Incinerator.Count()
     rows[#rows + 1] = { kind = "divider" }
-    rows[#rows + 1] = { text = string.format(L["Auto-incinerate list (%d)"], count), kind = "submenu", hot = true }
+    rows[#rows + 1] = { text = string.format(L["Manage list (%d)..."], ns.Incinerator.Count()), kind = "button", hot = true }
     return P.Menu(canvas, "inc", 68, { title = L["Junk Incinerator"], width = 230, rows = rows }) + 4
 end)
 
@@ -203,6 +202,32 @@ previews.incPlace = P.New(function(canvas)
     return previews.incMenu.draw(canvas)
 end)
 
+-- the lists in miniature: the first rows of the chosen list, else a sample
+previews.lists = P.New(function(canvas)
+    local sample = { { "INV_Misc_Cape_01", "Frayed Cloak" }, { "INV_Misc_Pelt_Wolf_01", "Torn Rat Tail" }, { "INV_Spear_01", "Crude Spear" } }
+    local y = 4
+    canvas:Fill("back", 0, y, canvas.width, 3 * 24 + 8, 0.02, 0.02, 0.02, 0.5)
+    for i, row in ipairs(sample) do
+        local ry = y + 4 + (i - 1) * 24
+        local holder = canvas:Object("icon" .. i, "Frame")
+        holder:SetSize(20, 20)
+        holder:SetPoint("TOPLEFT", canvas.frame, "TOPLEFT", 12, -(ry + 2))
+        if not holder.built then
+            holder.built = true
+            holder.tex = holder:CreateTexture(nil, "ARTWORK")
+            holder.tex:SetAllPoints()
+            holder.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        end
+        holder.tex:SetTexture(ICON .. row[1])
+        canvas:Text("name" .. i, row[2], 40, ry + 6, "small", { 1, 1, 1 })
+        canvas:Text("x" .. i, "x", canvas.width - 14, ry + 5, "heading", { 0.85, 0.25, 0.25 }, "RIGHT")
+    end
+    canvas:Fill("zone", 0, y + 3 * 24 + 16, canvas.width - 100, 24, 0.05, 0.04, 0.03, 0.9)
+    canvas:Outline("zone.edge", 0, y + 3 * 24 + 16, canvas.width - 100, 24, 0.55, 0.42, 0.22, 0.9)
+    canvas:Text("zone.text", L["Drop an item here to add it"], (canvas.width - 100) / 2, y + 3 * 24 + 22, "small", { 0.7, 0.62, 0.45 }, "CENTER")
+    return y + 3 * 24 + 48
+end)
+
 local function on() return ns.db.junk.enabled == true end
 local function off() return not on() end
 
@@ -210,31 +235,7 @@ ns.SettingsUI.AddPage(L["Bags & Looting"], function(content)
     local stack = ns.Widgets.Stack(content, { x = 8, y = -8 })
     local needsWindow = L["Show the Junk window"]
 
-    stack:Section(L["Incinerator"])
-    stack:Checkbox(L["Show incinerator"],
-        function() return ns.Incinerator.Enabled() end,
-        function(value) ns.db.junk.incinerator.enabled = value; ns.Incinerator.Update() end, true, {
-            desc = L["Destroy an item on purpose, always after a confirmation, whatever its quality:\n* Drop an item on the incinerator, or click it then click an item\n* After confirming, it offers to add the item to the `auto-incinerate list`, destroyed the moment it reaches your bags"],
-            tip = L["Right-click the button or press Escape to cancel a pick."],
-            default = L["Off"], preview = previews.incPlace,
-        })
-    stack:Dropdown(L["Incinerator placement"], ns.Incinerator.PLACEMENTS,
-        function() return ns.Incinerator.Placement() end,
-        function(value) ns.db.junk.incinerator.placement = value; ns.Incinerator.Update() end,
-        function() return ns.Incinerator.Enabled() end, {
-            desc = L["Where you reach it. Only one shows at a time:\n* Bag portrait menu: drop an item on the round bag button, it lights up, let go to be asked; its menu holds the auto-incinerate list\n* Beside the sort button: a button in the sort button's style, click it then click an item, or drop one on it"],
-            default = L["Bag portrait menu"], needs = L["Show incinerator"],
-            isDisabled = function() return not ns.Incinerator.Enabled() end,
-            preview = previews.incPlace,
-        })
-    stack:Button(L["Auto-incinerate list"], L["Clear list"], function() ns.Incinerator.Clear() end, {
-        desc = L["Items destroyed the moment they reach your bags. Add one by incinerating it and answering yes; take one off in the bag portrait menu."],
-        default = L["Empty"], needs = L["Show incinerator"],
-        isDisabled = function() return not ns.Incinerator.Enabled() end,
-        preview = previews.incPlace,
-    })
-
-    stack:Section(L["Junk window"])
+    stack:Section(L["Junk Detection"])
     stack:Checkbox(L["Show the Junk window"],
         function() return on() end,
         function(value) ns.db.junk.enabled = value; ns.JunkWindow.Refresh(); ns.JunkMarkButton.Place() end, true, {
@@ -243,19 +244,18 @@ ns.SettingsUI.AddPage(L["Bags & Looting"], function(content)
         })
     stack:Paragraph(L["Scale, icon size, spacing, growth, visibility and fading are in Edit Mode, in the window's own settings."])
 
-    stack:Section(L["What is listed"])
     stack:Checkbox(L["Include white items"],
         function() return ns.db.junk.includeWhite == true end,
         function(value) ns.db.junk.includeWhite = value; ns.JunkWindow.Refresh() end, on, {
             desc = L["List every white item, not only the ones you marked. It still takes two Ctrl + Left Clicks to delete one. Green and better are never listed."],
-            default = L["Off"], needs = needsWindow, isDisabled = off, preview = previews.white,
+            default = L["Off"], needs = needsWindow, isDisabled = off, preview = previews.white, child = true,
         })
     stack:Checkbox(L["Use Auctionator prices"],
         function() return ns.db.junk.useAuctionPrice == true end,
         function(value) ns.db.junk.useAuctionPrice = value; ns.JunkWindow.Refresh() end,
         function() return on() and ns.JunkRules.HasAuctionator() end, {
             desc = L["Values each stack at Auctionator's last scanned auction price, even when it is below the vendor's, so the least valuable junk comes first. Auctionator's vendor prices are used too. Soulbound items and items never scanned keep their vendor price."],
-            default = L["Off"], needs = "Auctionator",
+            default = L["Off"], needs = "Auctionator", child = true,
             isDisabled = function() return not (on() and ns.JunkRules.HasAuctionator()) end, preview = previews.auction,
         })
     stack:Dropdown(L["Delete on one click"],
@@ -263,21 +263,21 @@ ns.SettingsUI.AddPage(L["Bags & Looting"], function(content)
         function() return ns.db.junk.oneClickQuality or 0 end,
         function(value) ns.db.junk.oneClickQuality = value; ns.JunkWindow.Refresh() end, on, {
             desc = L["Items up to this quality go on one Ctrl + Left Click. Anything above it turns red on the first click and goes on the second."],
-            default = L["Grey items"], needs = needsWindow, isDisabled = off, preview = previews.oneClick,
+            default = L["Grey items"], needs = needsWindow, isDisabled = off, preview = previews.oneClick, child = true,
         })
     if not ns.JunkRules.HasAuctionator() then stack:Paragraph(L["Auctionator is not loaded, so prices come from the vendor."]) end
     stack:Row(L["Confirming a white item"], L["Ctrl + Click twice"], {
+        child = true,
         desc = L["Grey items go on one Ctrl + Left Click. A white or marked item turns red on the first click and goes on the second."],
         preview = previews.confirm,
     })
     stack:Paragraph(L["Quest items, equipment-set items and anything above white quality are never listed."])
 
-    stack:Section(L["Marking"])
     stack:Checkbox(L["Mark items with a key click"],
         function() return ns.db.junk.markClick == true end,
         function(value) ns.db.junk.markClick = value end, on, {
             desc = L["Hold the chosen keys and click an item in your bags, loot or a chat link:\n* First click: junk\n* Second click: keep, never listed\n* Third click: clears the mark\nMarks are saved for all your characters."],
-            default = L["On"], needs = needsWindow, isDisabled = off, preview = previews.mark,
+            default = L["Off"], needs = needsWindow, isDisabled = off, preview = previews.mark, child = true,
         })
     local keys = {}
     for _, key in ipairs(ns.JunkWindow.MARK_KEYS) do keys[#keys + 1] = { id = key.id, label = key.label } end
@@ -287,7 +287,7 @@ ns.SettingsUI.AddPage(L["Bags & Looting"], function(content)
         function() return on() and ns.db.junk.markClick == true end, {
             desc = L["The keys held while you click an item to mark it. Pick another set when the default clashes with another addon."],
             default = L["Ctrl + Alt + Click"], needs = L["Mark items with a key click"],
-            isDisabled = function() return not (on() and ns.db.junk.markClick == true) end, preview = previews.markKey,
+            isDisabled = function() return not (on() and ns.db.junk.markClick == true) end, preview = previews.markKey, child = 2,
         })
     stack:Checkbox(L["Junk button on FlareUI's bags"],
         function() return ns.db.junk.markButton == true end,
@@ -295,7 +295,47 @@ ns.SettingsUI.AddPage(L["Bags & Looting"], function(content)
         function() return on() and _G.FlareUI ~= nil end, {
             desc = L["A round coin button under FlareUI's bag-slot orbs. Pick an item up and click it to mark it as junk, again to clear the mark."],
             default = L["Off"], needs = "FlareUI",
-            isDisabled = function() return not (on() and _G.FlareUI ~= nil) end, preview = previews.markButton,
+            isDisabled = function() return not (on() and _G.FlareUI ~= nil) end, preview = previews.markButton, child = true,
         })
+
+    stack:Section(L["Incinerator"])
+    stack:Checkbox(L["Show incinerator"],
+        function() return ns.Incinerator.Enabled() end,
+        function(value) ns.db.junk.incinerator.enabled = value; ns.Incinerator.Update() end, true, {
+            desc = L["Destroy an item on purpose, always after a confirmation, whatever its quality:\n* Drop an item on the incinerator, or click it then click an item\n* After confirming, it offers to add the item to the `auto-incinerate list`, destroyed with one click of the incinerator"],
+            tip = L["Right-click the button or press Escape to cancel a pick."],
+            default = L["Off"], preview = previews.incPlace,
+        })
+    stack:Dropdown(L["Incinerator placement"], ns.Incinerator.PLACEMENTS,
+        function() return ns.Incinerator.Placement() end,
+        function(value) ns.db.junk.incinerator.placement = value; ns.Incinerator.Update() end,
+        function() return ns.Incinerator.Enabled() end, {
+            desc = L["Where you reach it. Only one shows at a time:\n* Bag portrait menu: drop an item on the round bag button, it lights up, let go to be asked; its menu links to the auto-incinerate list on this page\n* Beside the sort button: a button in the sort button's style, click it then click an item, or drop one on it"],
+            default = L["Bag portrait menu"], needs = L["Show incinerator"], child = true,
+            isDisabled = function() return not ns.Incinerator.Enabled() end,
+            preview = previews.incPlace,
+        })
+
+    stack:Section(L["Lists"])
+    local listView = ns.JunkLists.VIEWS[1].id
+    local viewItems = {}
+    for _, view in ipairs(ns.JunkLists.VIEWS) do viewItems[#viewItems + 1] = { id = view.id, label = view.label } end
+    stack:Tabs(viewItems,
+        function() return listView end,
+        function(value) listView = value end, {
+            title = L["Lists"],
+            desc = L["Your item lists, in one place:\n* Auto-incinerate: destroyed with one click of the incinerator\n* Marked as junk: always listed in the Junk window\n* Marked to keep: never listed\n* Hidden from the window: hidden with a middle click"],
+            tip = L["Drop an item on the box under the list to add it. Take one off with its red cross."],
+            default = L["Auto-incinerate"], preview = previews.lists,
+        })
+    ns.ItemList.Add(stack, {
+        rows = 8,
+        ids = function() return ns.JunkLists.Ids(listView) end,
+        info = ns.JunkLists.Info,
+        remove = function(id) ns.JunkLists.Remove(listView, id) end,
+        add = function(id, link) ns.JunkLists.Add(listView, id, link) end,
+        clear = function() ns.JunkLists.Clear(listView) end,
+        emptyText = L["Nothing in this list yet."],
+    })
     stack:EndSection()
-end, L["Interface"], "Interface\\Icons\\INV_Misc_Bag_10", L["Destroy items on purpose, and a window of your cheapest junk."])
+end, L["Interface"], "Interface\\Icons\\INV_Misc_Bag_10", L["Junk detection and the incinerator for your bags."])

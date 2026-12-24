@@ -33,6 +33,7 @@ Skin\Skin.lua
 Skin\Themes.lua
 Settings\Widgets.lua
 Settings\Preview.lua
+Settings\ItemList.lua
 Settings\Category.lua
 Settings\Window.lua
 Settings\Panels\About.lua
@@ -40,14 +41,13 @@ Settings\Panels\Appearance.lua
 Core\Slash.lua
 Modules\LFG\Filters.lua
 Modules\LFG\GearMenu.lua
-Modules\LFG\HeaderButton.lua
-Modules\LFG\GroupBar.lua
-Modules\LFG\PlayerBar.lua
+Modules\LFG\InlineFilter.lua
 Modules\Positioning\Nudge.lua
 Modules\Junk\Rules.lua
 Modules\Junk\Window.lua
 Modules\Junk\MarkButton.lua
 Modules\Junk\Incinerator.lua
+Modules\Junk\Lists.lua
 Settings\Panels\Junk.lua
 Settings\Panels\Convenience.lua
 Settings\Panels\LookingForGroup.lua

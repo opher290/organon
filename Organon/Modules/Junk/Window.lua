@@ -248,10 +248,7 @@ function Window.EditSettings(lib)
         slider(L["Hide Speed"], "hideSpeed", 0.4, 0, 2, 0.1),
         slider(L["Fade Delay"], "fadeDelay", 0, 0, 5, 0.5),
     })
-    -- Position comes last, after Size, Text and Fading
-    if ns.Positioning then
-        for _, row in ipairs(ns.Positioning.Rows(lib, frame)) do rows[#rows + 1] = row end
-    end
+    -- no Position section: Organon's positioning bar shows under the frame while it is selected
     return rows
 end
 

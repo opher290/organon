@@ -41,6 +41,48 @@ function commands.mouse()
         if window then walk(window, 1) end
     end)
 end
+-- Diagnostic: what the incinerator button next to the sort button is made of, and what the sort button's own frame is.
+function commands.incinerator(rest)
+    -- "/organon incinerator icon" (or plate, normal) switches that piece off or on, to see which one draws what
+    local part = (rest or ""):lower()
+    local b = ns.Incinerator and ns.Incinerator.Get and ns.Incinerator.Get()
+    -- "/organon incinerator size 12" sets the picture's width and height, to see whether what is drawn follows it
+    local n = tonumber(part:match("^size%s+(%d+)"))
+    if b and n then
+        b.icon:SetSize(n, n)
+        ns:Print("icon size now", n, "rect", b.icon:GetRect())
+        return
+    end
+    if b and part ~= "" then
+        local piece = part == "icon" and b.icon or part == "plate" and b.plate or part == "normal" and b:GetNormalTexture() or nil
+        if piece then
+            piece.organonOff = not piece.organonOff
+            piece:SetAlpha(piece.organonOff and 0 or 1)
+            ns:Print(part, piece.organonOff and "hidden" or "shown")
+            return
+        end
+    end
+    local function tex(t)
+        if not t then return "none" end
+        return (t.GetAtlas and t:GetAtlas()) or (t.GetTexture and tostring(t:GetTexture())) or "?"
+    end
+    local function dump(label, b)
+        if not b then ns:Print(label, "missing") return end
+        ns:Print(label, "scale", b.GetScale and b:GetScale() or "?", "effective", b.GetEffectiveScale and b:GetEffectiveScale() or "?", "size", math.floor(b:GetWidth() or 0) .. "x" .. math.floor(b:GetHeight() or 0), "shown", b:IsShown() and "yes" or "no",
+            "level", b.GetFrameLevel and b:GetFrameLevel() or "?", "strata", b.GetFrameStrata and b:GetFrameStrata() or "?", "normal", tex(b.GetNormalTexture and b:GetNormalTexture()), "pushed", tex(b.GetPushedTexture and b:GetPushedTexture()))
+        if b.GetRegions then
+            for i = 1, select("#", b:GetRegions()) do
+                local r = select(i, b:GetRegions())
+                if r and r.GetObjectType and r:GetObjectType() == "Texture" then
+                    ns:Print("   region", i, r:GetDrawLayer(), tex(r), math.floor(r:GetWidth() or 0) .. "x" .. math.floor(r:GetHeight() or 0), r:IsShown() and "shown" or "hidden",
+                        "alpha", r.GetAlpha and r:GetAlpha() or "?", "rect", r.GetRect and table.concat({ math.floor((select(1, r:GetRect()) or 0) * 10) / 10, math.floor((select(2, r:GetRect()) or 0) * 10) / 10, math.floor((select(3, r:GetRect()) or 0) * 10) / 10, math.floor((select(4, r:GetRect()) or 0) * 10) / 10 }, ",") or "?")
+                end
+            end
+        end
+    end
+    dump("sort", _G.BagItemAutoSortButton)
+    dump("incinerator", ns.Incinerator and ns.Incinerator.Get and ns.Incinerator.Get())
+end
 function commands.help() ns:Print(L["Commands: /organon [config | version | lfg | junk]"]) end
 
 SlashCmdList["ORGANON"] = function(input)

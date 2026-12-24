@@ -158,7 +158,7 @@ local flareui = {
 }
 Themes.flareui = flareui
 
-local HUB_ICON = "Interface\\AddOns\\Organon\\Media\\hub.tga"
+local HUB_ICON = "Interface\\AddOns\\Organon\\Media\\logo.tga"
 local TAN = { 0.68, 0.62, 0.50 }      -- the muted section labels
 local FILL_LEFT = { 0.80, 0.60, 0.34, 0.75 }    -- the open row's fill, left to right (as /fui)
 local FILL_RIGHT = { 0.32, 0.24, 0.13, 0.40 }
@@ -218,7 +218,7 @@ local function pageIcon(parent, path, x, size)
     if x then art:SetPoint("CENTER", parent, "LEFT", x + size / 2, 0) else art:SetPoint("CENTER", parent, "CENTER") end
     local masked
     local function setPath(newPath)
-        local own = false
+        local own = newPath == HUB_ICON    -- the square logo wears its own gold frame: no circle, no ring
         art:SetTexture(newPath)
         local side = own and size or size * 0.84
         art:SetSize(side, side)

@@ -30,38 +30,27 @@ local gearPreview = P.New(function(canvas)
         { text = L["Playstyle"], kind = "submenu", value = playstyleName(), hot = true },
         { kind = "divider" },
         { text = L["Reset filters"], kind = "button" },
-        { kind = "divider" },
-        { text = L["Show Group filters"], kind = "check", checked = ns.db.lfg.showGroupBar == true },
-        { text = L["Show Player filters"], kind = "check", checked = ns.db.lfg.showPlayerBar == true },
     } }) + 4
 end)
 
--- the Groups header with its filter button, and the menu it opens
-local groupPreview = P.New(function(canvas)
+-- the Filter button in the band under the dropdowns, and the menu it opens (Groups, Players, Playstyle)
+local inlinePreview = P.New(function(canvas)
     local F = ns.LFGFilters
-    local y = P.CategoryHeader(canvas, "groups", 4, L["Groups"], F.GroupCount())
-    local rows = {}
-    for _, row in ipairs(GROUP_ROWS) do
-        rows[#rows + 1] = { text = row[2], kind = "check", checked = F.GetGroup(row[1]) }
-    end
-    rows[#rows + 1] = { kind = "divider" }
-    rows[#rows + 1] = { text = L["Reset filters"], kind = "button" }
-    return P.Menu(canvas, "groupmenu", y + 6, { title = L["Group Filters"], width = 210, rows = rows }) + 4
-end)
-
-local playerPreview = P.New(function(canvas)
-    local F = ns.LFGFilters
-    local y = P.CategoryHeader(canvas, "players", 4, L["Players"], F.PlayerCount())
-    local rows = {}
-    for _, row in ipairs(PLAYER_ROLES) do
-        rows[#rows + 1] = { text = row[2], kind = "check", checked = F.GetPlayerRole(row[1]) }
-    end
-    rows[#rows + 1] = { kind = "divider" }
-    rows[#rows + 1] = { text = L["Classes"], kind = "submenu",
-        value = F.ClassesRestricted() and L["Some"] or L["All"] }
-    rows[#rows + 1] = { kind = "divider" }
-    rows[#rows + 1] = { text = L["Reset filters"], kind = "button" }
-    return P.Menu(canvas, "playermenu", y + 6, { title = L["Player Filters"], width = 210, rows = rows }) + 4
+    local w, h = 118, 22
+    local x = canvas.width - w - 8
+    canvas:Fill("inline.btn", x, 4, w, h, 0.10, 0.07, 0.04, 1)
+    canvas:Outline("inline.btnedge", x, 4, w, h, 0.55, 0.40, 0.20, 1)
+    local count = F.Count()
+    canvas:Text("inline.label", L["Filter"], x + 12, 9, "heading", { 1, 0.82, 0 })
+    if count > 0 then canvas:Text("inline.x", "x", x + w - 6, 0, "small", { 0.9, 0.15, 0.1 }, "RIGHT") end
+    canvas:Text("inline.arrow", ">", x + w - 14, 9, "small", { 0.85, 0.55, 0.16 }, "RIGHT")
+    return P.Menu(canvas, "inline.menu", 32, { width = 200, rows = {
+        { text = L["Groups"], kind = "submenu", value = F.GroupCount() > 0 and tostring(F.GroupCount()) or nil },
+        { text = L["Players"], kind = "submenu", value = F.PlayerCount() > 0 and tostring(F.PlayerCount()) or nil, hot = true },
+        { text = L["Playstyle"], kind = "submenu", value = playstyleName() },
+        { kind = "divider" },
+        { text = L["Reset filters"], kind = "button" },
+    } }) + 4
 end)
 
 ns.SettingsUI.AddPage(L["Looking for Group"], function(content)
@@ -70,21 +59,15 @@ ns.SettingsUI.AddPage(L["Looking for Group"], function(content)
     stack:Section(L["Group Browser"])
     stack:Checkbox(L["Gear menu filters"], gearOn,
         function(value) ns.db.lfg.gearMenu = value end, true, {
-            desc = L["Adds Organon's filters to the Group Browser's gear menu, under `Show All Level Ranges`:\n* Playstyle: only groups of one playstyle\n* Reset filters: clears every Organon filter\n* Show Group filters, Show Player filters: the filter buttons in the list's headers"],
+            desc = L["Adds Organon's filters to the Group Browser's gear menu, under `Show All Level Ranges`:\n* Playstyle: only groups of one playstyle\n* Reset filters: clears every Organon filter"],
             tip = L["The first time you open the gear menu after a reload, close it and open it once more."],
             default = L["Off"], reload = true, preview = gearPreview,
         })
-    stack:Checkbox(L["Show Group filters"],
-        function() return ns.db.lfg.showGroupBar == true end,
-        function(value) ns.db.lfg.showGroupBar = value; ns.LFGGearMenu.UpdateBars() end, gearOn, {
-            desc = L["A filter button in the list's `Groups` header. Each ticked filter narrows the list:\n* Role available: the group still has room for that role\n* Has tank, Has healer: the group already has one\n* No bosses defeated: a fresh run"],
-            tip = L["The header shows how many filters are on. With every group hidden, the button waits at the top of the list."],
-            default = L["Off"], needs = L["Gear menu filters"], preview = groupPreview,
-        })
-    stack:Checkbox(L["Show Player filters"],
-        function() return ns.db.lfg.showPlayerBar == true end,
-        function(value) ns.db.lfg.showPlayerBar = value; ns.LFGGearMenu.UpdateBars() end, gearOn, {
-            desc = L["A filter button in the list's `Players` header:\n* Tank, Healer, Damage: only players who offer a ticked role\n* Classes: the classes to show (all by default)"],
-            default = L["Off"], needs = L["Gear menu filters"], preview = playerPreview,
+    stack:Checkbox(L["Inline Filter"],
+        function() return ns.db.lfg.inlineFilter == true end,
+        function(value) ns.db.lfg.inlineFilter = value; ns.LFGInlineFilter.Update() end, true, {
+            desc = L["A Filter button in the toolbar beside the Activity dropdown (which gets a little shorter), and the refresh button moves in beside the gear. Its menu:\n* Groups: role available, has tank, has healer, no bosses defeated\n* Players: Tank, Healer, Damage, and the Classes to show\n* Playstyle: only groups of one playstyle"],
+            tip = L["The button shows how many filters are on. Filters apply to Blizzard's own list, so nothing is listed twice."],
+            default = L["Off"], reload = true, preview = inlinePreview,
         })
 end, L["Interface"], "Interface\\Icons\\INV_Misc_Eye_01", L["Filters for Blizzard's Group Browser."])

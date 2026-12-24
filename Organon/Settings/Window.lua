@@ -68,7 +68,7 @@ end
 local DEFAULT_TITLE = "Info Panel"
 local DEFAULT_TEXT = "Point at any option to see what it does."
 
-local HUB_ICON = "Interface\\AddOns\\Organon\\Media\\hub.tga"
+local HUB_ICON = "Interface\\AddOns\\Organon\\Media\\logo.tga"
 local GOLD_CODE = "|cffffd100"
 local sticky            -- the last option with a preview on this page: it stays up after the pointer leaves
 
@@ -389,11 +389,21 @@ function Window.RefreshNav()
     end
 end
 
+-- The window is built on first use. If that fails, say what failed (and keep saying it) instead of leaving a half-built window
+-- that breaks on every later click.
+local buildError
 local function ensureBuilt()
     if frame then return end
-    createFrame()
-    buildSections()
-    restorePosition()
+    local ok, err = pcall(function()
+        createFrame()
+        buildSections()
+        restorePosition()
+    end)
+    if not ok then
+        buildError = tostring(err)
+        if geterrorhandler then geterrorhandler()(err) end
+        if frame and frame.Hide then frame:Hide() end
+    end
 end
 
 local function createPage(node)
@@ -463,6 +473,10 @@ end
 
 function Window.Show(name)
     ensureBuilt()
+    if buildError then
+        ns:Print(L["The settings window could not be built:"], buildError)
+        return
+    end
     -- Close Blizzard's Settings window if the launcher button was used.
     if SettingsPanel and SettingsPanel:IsShown() and HideUIPanel then
         pcall(HideUIPanel, SettingsPanel)

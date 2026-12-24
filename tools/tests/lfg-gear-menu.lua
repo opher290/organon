@@ -50,7 +50,7 @@ assert(ns.db.lfg.menuTag == "MENU_TEST_TAG", "tag is remembered")
 local root, log = newRoot()
 modifiers.MENU_TEST_TAG(nil, root)
 local text = table.concat(log, "\n")
-assert(text:find("button:Playstyle", 1, true) and text:find("button:Reset filters", 1, true) and not text:find("Languages", 1, true) and text:find("check:Show Group filters", 1, true), "our entries")
+assert(text:find("button:Playstyle", 1, true) and text:find("button:Reset filters", 1, true) and not text:find("Languages", 1, true), "our entries")
 
 ns.db.lfg.gearMenu = false
 root, log = newRoot()
@@ -129,18 +129,22 @@ ns.LFGFilters.Reset()
 
 env.C_LFGList = nil
 
--- the button: it lives in the "Groups" header row and opens a menu
-local headerFrame = { CategoryLabel = { IsShown = function() return true end, GetText = function() return "Groups" end },
-    GetFrameLevel = function() return 1 end }
-local scrollBox = { ForEachFrame = function(_, fn) fn(headerFrame) end }
-env.LFGBrowseFrame = { ScrollBox = scrollBox, GetFrameLevel = function() return 1 end, IsShown = function() return false end }
-ns.db.lfg.showGroupBar = true
-ns.LFGGroupBar.Start()
-assert(ns.LFGGroupBar.Attach, "the button is built when wanted")
-ns.LFGGroupBar.Attach()
+-- the Inline Filter button: built only when wanted, placed in the band, counts the active filters
+local scrollBox = { ForEachFrame = function() end, GetNumPoints = function() return 0 end }
+env.LFGBrowseFrame = { ScrollBox = scrollBox, GetFrameLevel = function() return 1 end, IsShown = function() return false end,
+    HookScript = function() end, GetTop = function() return 500 end, GetRight = function() return 900 end,
+    BarTop = { GetBottom = function() return 440 end, GetRight = function() return 900 end, GetTop = function() return 470 end } }
+env.LFGBrowseFrame.ScrollBox.GetTop = function() return 400 end
+assert(not ns.LFGInlineFilter.IsOn(), "off by default")
+ns.db.lfg.inlineFilter = true
+ns.LFGInlineFilter.Start()
 ns.LFGFilters.SetGroup("hasTank", true)
-assert(table.concat(Helpers.texts(env.LFGBrowseFrame), "\n"):find("1 active", 1, true), "the button counts active filters")
+assert(ns.LFGInlineFilter.Label() == "Filter" and not ns.LFGInlineFilter.IsDefault(), "the button stays Filter and shows its X when a filter is on")
 ns.LFGFilters.Reset()
+assert(ns.LFGInlineFilter.IsDefault(), "and is at its default with none")
+ns.LFGFilters.SetGroup("hasTank", true)
+ns.LFGFilters.Reset()
+assert(ns.LFGGearMenu.FilterEnabled(), "the filtering runs for the Inline Filter alone")
 
 -- filters
 ns.LFGFilters.SetPlaystyle(2)

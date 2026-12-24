@@ -36,19 +36,15 @@ function GearMenu.Extend(root)
 
     root:CreateDivider()
     root:CreateButton(L["Reset filters"], function() Filters.Reset() end)
-    root:CreateDivider()
-    root:CreateCheckbox(L["Show Group filters"],
-        function() return ns.db.lfg.showGroupBar == true end,
-        function() ns.db.lfg.showGroupBar = not ns.db.lfg.showGroupBar; GearMenu.UpdateBars() end)
-    root:CreateCheckbox(L["Show Player filters"],
-        function() return ns.db.lfg.showPlayerBar == true end,
-        function() ns.db.lfg.showPlayerBar = not ns.db.lfg.showPlayerBar; GearMenu.UpdateBars() end)
 end
 
-function GearMenu.UpdateBars()
-    if ns.LFGGroupBar then ns.LFGGroupBar.Update() end
-    if ns.LFGPlayerBar then ns.LFGPlayerBar.Update() end
+-- The filtering itself (the sort hook) runs when the gear menu feature or the Inline Filter button is on.
+function GearMenu.FilterEnabled()
+    return ns.db and ns.db.lfg and (ns.db.lfg.gearMenu == true or ns.db.lfg.inlineFilter == true)
 end
+
+GearMenu.PLAYSTYLES = PLAYSTYLES
+GearMenu.PlaystyleName = playstyleName
 
 local registered = {}
 
@@ -192,7 +188,7 @@ end
 function GearMenu.FilterResults(results)
     local F = ns.LFGFilters
     GearMenu.sortCalls = (GearMenu.sortCalls or 0) + 1
-    if not GearMenu.IsEnabled() or type(results) ~= "table" then return end
+    if not GearMenu.FilterEnabled() or type(results) ~= "table" then return end
     GearMenu.lastTotal = #results
     local want = F.GetPlaystyle()
     local playerFilters = F.PlayerCount() > 0
@@ -234,7 +230,7 @@ end
 -- Rebuild the visible list from the current results, so a new pick shows without searching again.
 function GearMenu.Refresh()
     local frame = _G.LFGBrowseFrame
-    if GearMenu.IsEnabled() and frame and frame:IsShown() and type(frame.UpdateResultList) == "function" then
+    if GearMenu.FilterEnabled() and frame and frame:IsShown() and type(frame.UpdateResultList) == "function" then
         local ok, err = pcall(frame.UpdateResultList, frame)
         if not ok then geterrorhandler()(err) end
     end
@@ -243,9 +239,9 @@ ns.LFGFilters.OnChanged(function() GearMenu.Refresh() end)
 
 -- Only touches Blizzard's frame when the feature is on. The Group Browser may load after us, so retry a few times.
 function GearMenu.Start(attempt)
-    if not GearMenu.IsEnabled() then return end
+    if not GearMenu.FilterEnabled() then return end
     attempt = attempt or 1
-    local hooked = GearMenu.Hook()
+    local hooked = (not GearMenu.IsEnabled()) or GearMenu.Hook()
     local sorted = GearMenu.HookResults()
     if hooked and sorted then return end
     if attempt < 10 then

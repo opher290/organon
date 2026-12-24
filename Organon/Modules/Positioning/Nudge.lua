@@ -1,271 +1,519 @@
--- Organon: Edit Mode positioning controls. A "Position" section, last in the dialog of every frame in Edit Mode:
--- X and Y boxes with a red + and - button on each side, and a Center Horizontally button.
---
---   rows = ns.Positioning.Rows(lib, frame)    -- Organon's own frames: append last to the frame's settings
---
--- Three kinds of frame, three ways to move them (a row's `backend`):
---   "own"     a frame registered with Organon's LibEditMode: the library moves it and saves its place
---   "flare"   a frame registered with FlareUI's FlareEditMode: the same, through that library
---   "system"  one of Blizzard's own Edit Mode frames: shifted by its anchor offset, then Edit Mode is told
--- Organon's own frames always have it; for the others it is Quality of Life > Convenience > Edit Mode Nudge.
--- Steps: 1 pixel a click, Shift 10, Alt 0.1.
+-- Organon: Edit Mode positioning bar. While a frame is selected in Edit Mode, a small bar sits under it:
+-- X and Y boxes in pixels from the middle of the screen (0, 0 is the exact centre; right and up are positive),
+-- and three red buttons: Center H, Center V and Mirror (the next frame you click moves to the mirror image of
+-- this one across the centre line of the screen). The arrow keys move the frame 1 px, Shift 10 px.
+-- It works on frames from three places:
+--   own     a frame registered with Organon's LibEditMode: always has the bar
+--   flare   a frame registered with FlareUI's FlareEditMode
+--   other   one of Blizzard's own Edit Mode frames: its anchor offset is shifted, then Edit Mode is told
+-- For the last two it is Quality of Life > Convenience > Edit Mode Nudge (off until turned on).
 local _, ns = ...
 local L = ns.L
 
 local Positioning = {}
 ns.Positioning = Positioning
 
-local KIND = "organonNudge"
-local MAX_STEP, MID_STEP, MIN_STEP = 10, 1, 0.1
--- the buttons sit just outside the box: [own anchor, the box's anchor, x, y]
-local BUTTONS = {
-    { dir = "LEFT", atlas = "minus", from = "RIGHT", to = "LEFT", x = -6, y = 0 },
-    { dir = "RIGHT", atlas = "plus", from = "LEFT", to = "RIGHT", x = 6, y = 0 },
-    { dir = "UP", atlas = "plus", from = "BOTTOM", to = "TOP", x = 0, y = 4 },
-    { dir = "DOWN", atlas = "minus", from = "TOP", to = "BOTTOM", x = 0, y = -4 },
-}
 
--- Quality of Life > Convenience > Edit Mode Nudge: Blizzard's frames and FlareUI's (on unless turned off)
+-- Quality of Life > Convenience > Edit Mode Nudge: Blizzard's frames and FlareUI's (off until turned on)
 function Positioning.OthersEnabled()
     local c = ns.db and ns.db.convenience
-    return not c or c.editModeNudge ~= false
+    return c ~= nil and c.editModeNudge == true
+end
+
+-- the extras, each its own switch under Quality of Life > Convenience (true only if exactly true)
+function Positioning.Option(name)
+    local c = ns.db and ns.db.convenience
+    return c ~= nil and c[name] == true
 end
 
 local lib = ns.LibEditMode
-
--- the floating X/Y box above our own dialog: hidden (and click-through), the Position section replaces it
-local function floatingBox(hide)
-    local dialog = lib and lib.internal and lib.internal.dialog
-    local coords = dialog and dialog.Coords
-    if not coords then return end
-    coords:SetAlpha(hide and 0 or 1)
-    for _, child in ipairs({ coords:GetChildren() }) do
-        if child.EnableMouse then child:EnableMouse(not hide) end
-    end
-end
+local function flareLib() return LibStub and LibStub("FlareEditMode", true) end
 
 local function round(value, places)
     local m = 10 ^ places
     return math.floor(value * m + 0.5) / m
 end
 
-local function step(precision)
-    local size
-    if IsShiftKeyDown() then size = MAX_STEP elseif IsAltKeyDown() then size = MIN_STEP else size = MID_STEP end
-    return math.max(size, 10 ^ -precision)
+local function atlasOk(name)
+    return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name)
 end
 
-local widgetMixin = {}
-
--- the frame being edited, and (for "own" and "flare") the library and selection that move it
-function widgetMixin:Target()
-    local setting = self.setting
-    if not setting then return end
-    if setting.backend == "system" then
-        local dialog = _G.EditModeSystemSettingsDialog
-        local system = dialog and dialog.attachedToSystem
-        if system and system.GetPoint and system:GetPoint(1) then return system end
-        return
-    end
-    local editLib = setting.lib
-    local selection = editLib and editLib.frameSelections[setting.frame]
-    if selection then return selection.parent, editLib, selection end
+-- Screen maths --------------------------------------------------------------------------------
+local function screenSize()
+    local scale = UIParent:GetEffectiveScale()
+    return UIParent:GetWidth() * scale, UIParent:GetHeight() * scale
 end
 
-function widgetMixin:Position()
-    local target, editLib, selection = self:Target()
-    if not target then return end
-    if self.setting.backend == "own" then
-        return editLib.internal:CalculateParentPosition(selection)
-    end
-    local point, _, _, x, y = target:GetPoint(1)
+-- the centre of a frame in screen pixels
+local function centreOf(frame)
+    local cx, cy = frame:GetCenter()
+    if not cx then return end
+    local scale = frame:GetEffectiveScale()
+    return cx * scale, cy * scale
+end
+
+-- where a frame's centre is, as -100..100 from the middle of the screen (Y up)
+function Positioning.PercentOf(frame)
+    local cx, cy = centreOf(frame)
+    if not cx then return end
+    local w, h = screenSize()
+    return (cx - w / 2) / (w / 2) * 100, (cy - h / 2) / (h / 2) * 100
+end
+
+-- the stretch of the screen a frame covers, as -100..100 on each axis: left, right, bottom, top
+function Positioning.ExtentOf(frame)
+    local left, right, bottom, top = frame:GetLeft(), frame:GetRight(), frame:GetBottom(), frame:GetTop()
+    if not (left and right and bottom and top) then return end
+    local scale = frame:GetEffectiveScale()
+    local w, h = screenSize()
+    local function pct(value, size) return (value * scale - size / 2) / (size / 2) * 100 end
+    return pct(left, w), pct(right, w), pct(bottom, h), pct(top, h)
+end
+
+-- move a frame by dx, dy in its own scale's units, the way its Edit Mode library does, so it is saved
+function Positioning.MoveBy(frame, dx, dy)
+    if InCombatLockdown() or (dx == 0 and dy == 0) then return end
+    local own = lib and lib.frameSelections and lib.frameSelections[frame]
+    if own then lib.internal:MoveParent(own, dx, dy) return end
+    local flare = flareLib()
+    local theirs = flare and flare.frameSelections and flare.frameSelections[frame]
+    if theirs then flare.internal:MoveParent(theirs, dx, dy) return end
+    local point, relTo, relPoint, x, y = frame:GetPoint(1)
     if not point then return end
-    return point, round(x or 0, 1), round(y or 0, 1)
-end
-
-function widgetMixin:Read()
-    local point, x, y = self:Position()
-    if not point then return end
-    self.point = point
-    if x ~= self.x or y ~= self.y then
-        self.x, self.y = x, y
-        if not self.XEditBox:HasFocus() then self.XEditBox:SetText(tostring(x)) end
-        if not self.YEditBox:HasFocus() then self.YEditBox:SetText(tostring(y)) end
+    frame:ClearAllPoints()
+    frame:SetPoint(point, relTo, relPoint, (x or 0) + dx, (y or 0) + dy)
+    if EditModeManagerFrame and EditModeManagerFrame.OnSystemPositionChange then
+        EditModeManagerFrame:OnSystemPositionChange(frame)
     end
 end
 
--- shift the frame by dx, dy (in its own scale's units, like the offsets in its anchor)
-function widgetMixin:MoveBy(dx, dy)
-    local target, editLib, selection = self:Target()
-    if not target or InCombatLockdown() or (dx == 0 and dy == 0) then return end
-    if self.setting.backend == "system" then
-        local point, relTo, relPoint, x, y = target:GetPoint(1)
-        target:ClearAllPoints()
-        target:SetPoint(point, relTo, relPoint, (x or 0) + dx, (y or 0) + dy)
-        if EditModeManagerFrame and EditModeManagerFrame.OnSystemPositionChange then
-            EditModeManagerFrame:OnSystemPositionChange(target)
+-- put a frame's centre at a screen position (pixels)
+local function moveCentreTo(frame, sx, sy)
+    local cx, cy = centreOf(frame)
+    if not cx then return end
+    local scale = frame:GetEffectiveScale()
+    Positioning.MoveBy(frame, round((sx - cx) / scale, 1), round((sy - cy) / scale, 1))
+end
+
+-- put a frame at px, py percent (nil keeps that axis)
+function Positioning.PlaceAt(frame, px, py)
+    local cx, cy = centreOf(frame)
+    if not cx then return end
+    local w, h = screenSize()
+    moveCentreTo(frame, px and (w / 2 + px / 100 * w / 2) or cx, py and (h / 2 + py / 100 * h / 2) or cy)
+end
+
+-- the stretch of the screen a frame covers, in pixels from the middle: left, right, bottom, top
+function Positioning.SpanOf(frame)
+    local left, right, bottom, top = frame:GetLeft(), frame:GetRight(), frame:GetBottom(), frame:GetTop()
+    if not (left and right and bottom and top) then return end
+    local scale = frame:GetEffectiveScale()
+    local w, h = screenSize()
+    return round(left * scale - w / 2, 0), round(right * scale - w / 2, 0),
+           round(bottom * scale - h / 2, 0), round(top * scale - h / 2, 0)
+end
+
+-- a frame's centre in screen pixels from the middle of the screen (right and up are positive)
+function Positioning.PixelOf(frame)
+    local cx, cy = centreOf(frame)
+    if not cx then return end
+    local w, h = screenSize()
+    return round(cx - w / 2, 0), round(cy - h / 2, 0)
+end
+
+-- put a frame's centre at x, y pixels from the middle of the screen (nil keeps that axis)
+function Positioning.PlaceAtPixel(frame, x, y)
+    local cx, cy = centreOf(frame)
+    if not cx then return end
+    local w, h = screenSize()
+    moveCentreTo(frame, x and (w / 2 + x) or cx, y and (h / 2 + y) or cy)
+end
+
+-- put `frame` where `reference` would be seen in a mirror standing on the centre line of the screen
+function Positioning.Mirror(frame, reference)
+    local rx, ry = centreOf(reference)
+    if not rx then return end
+    local w = screenSize()
+    moveCentreTo(frame, w - rx, ry)
+end
+
+-- Select Frame ------------------------------------------------------------------------------------
+-- Pressing Mirror remembers the frame being edited; the next different frame picked in Edit Mode is mirrored onto it.
+local picking     -- the reference frame while waiting for a click
+local bar         -- the bar, once built
+local current, currentDialog   -- the frame being edited and the dialog that showed it
+local start   -- where the frame stood when it was selected, for Undo
+
+local function refreshPick()
+    if bar then bar.PickButton:SetText(picking and L["Click a Frame..."] or L["Mirror"]) end
+end
+
+local function picked(frame)
+    if not picking or not frame or frame == picking then return end
+    local mover = picking   -- the frame that was being edited moves to mirror the one just clicked
+    picking = nil
+    Positioning.Mirror(mover, frame)
+    refreshPick()
+    ns:Print(L["Frame mirrored across the screen centre."])
+end
+
+-- may the bar show for this frame?
+local function allowed(frame)
+    if lib and lib.frameSelections and lib.frameSelections[frame] then return true end
+    return Positioning.OthersEnabled()
+end
+
+-- Zones: rulers along the top and left of the screen with a band for each frame's span, and red gap lines from the
+-- selected frame to its nearest neighbour (or the screen edge) in each direction, with the gap in pixels.
+local zones   -- the overlay frame, built on first use
+local function otherFrames(except)
+    local seen, list = {}, {}
+    local function add(frame)
+        if type(frame) ~= "table" or frame == except or seen[frame] or not frame.GetLeft then return end
+        seen[frame] = true
+        if frame.IsShown and not frame:IsShown() then return end
+        local l, r, b, t = frame:GetLeft(), frame:GetRight(), frame:GetBottom(), frame:GetTop()
+        if l and r and b and t and r > l and t > b then list[#list + 1] = frame end
+    end
+    local manager = _G.EditModeManagerFrame
+    if manager and type(manager.registeredSystemFrames) == "table" then
+        for _, system in pairs(manager.registeredSystemFrames) do add(system) end
+    end
+    if lib and lib.frameSelections then for frame in pairs(lib.frameSelections) do add(frame) end end
+    local flare = flareLib()
+    if flare and flare.frameSelections then for frame in pairs(flare.frameSelections) do add(frame) end end
+    return list
+end
+
+-- a frame made from one of Blizzard's own templates; a plain frame if the client does not have it
+local function blizzardFrame(parent, template)
+    local ok, frame = pcall(CreateFrame, "Frame", nil, parent, template)
+    if ok and frame then return frame, true end
+    return CreateFrame("Frame", nil, parent), false
+end
+
+local EDIT_BLUE = { 0.35, 0.72, 1 }   -- the blue of Edit Mode's own selection outlines
+
+local function buildZones()
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:SetAllPoints(UIParent)
+    frame:SetFrameStrata("FULLSCREEN")
+    frame:EnableMouse(false)
+    frame.pool, frame.used = {}, 0
+    local function item(self)
+        self.used = self.used + 1
+        local entry = self.pool[self.used]
+        if not entry then
+            local tag, native = blizzardFrame(self, "TooltipBackdropTemplate")
+            tag:SetFrameLevel(self:GetFrameLevel() + 2)
+            if not native then
+                local back = tag:CreateTexture(nil, "BACKGROUND")
+                back:SetAllPoints()
+                back:SetColorTexture(0.05, 0.04, 0.03, 0.9)
+            end
+            entry = { tex = self:CreateTexture(nil, "ARTWORK"), tag = tag, text = tag:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall") }
+            entry.text:SetPoint("CENTER")
+            self.pool[self.used] = entry
         end
-    else
-        editLib.internal:MoveParent(selection, dx, dy)
+        return entry
     end
-    self.x = nil
-    self:Read()
-end
-
-function widgetMixin:Nudge(dir)
-    local target, editLib = self:Target()
-    if not target then return end
-    local precision = 1
-    if self.setting.backend == "own" then precision = editLib.internal:GetFramePrecision(target) end
-    local s = step(precision)
-    if dir == "LEFT" then self:MoveBy(-s, 0) elseif dir == "RIGHT" then self:MoveBy(s, 0)
-    elseif dir == "UP" then self:MoveBy(0, s) else self:MoveBy(0, -s) end
-end
-
-function widgetMixin:Submit()
-    local _, x, y = self:Position()
-    if not x then return end
-    self:MoveBy((tonumber(self.XEditBox:GetText()) or x) - x, (tonumber(self.YEditBox:GetText()) or y) - y)
-end
-
--- how far the frame must move sideways to sit in the middle of the screen
-function widgetMixin:CenterOffset()
-    local target = self:Target()
-    local cx = target and target:GetCenter()
-    if not cx then return 0 end
-    local scale = target:GetEffectiveScale()
-    local middle = UIParent:GetWidth() * UIParent:GetEffectiveScale() / 2
-    return (middle - cx * scale) / scale
-end
-
-function widgetMixin:CenterHorizontally()
-    self:MoveBy(round(self:CenterOffset(), 1), 0)
-end
-
-function widgetMixin:Setup(data)
-    self.setting = data
-    self.x, self.y = nil, nil
-    self:Refresh()
-    self:Read()
-end
-
-function widgetMixin:Refresh()
-    local data = self.setting
-    if data.backend == "own" then floatingBox(true) end
-    self:SetShown((data.backend == "own" or Positioning.OthersEnabled())
-        and (type(data.hidden) ~= "function" or not data.hidden()))
-end
-
-local function create()
-    local frame = Mixin(CreateFrame("Frame", nil, UIParent), widgetMixin)
-    frame:SetSize(330, 150)
-    frame.align = "center"
-    local box = CreateFrame("Frame", nil, frame)
-    box:SetSize(190, 52)
-    box:SetPoint("TOP", frame, "TOP", 0, -32)
-    for _, name in ipairs({ "X", "Y" }) do
-        local top = name == "X"
-        local label = box:CreateFontString(nil, nil, "GameFontHighlightMedium")
-        label:SetPoint(top and "BOTTOMLEFT" or "TOPLEFT", box, "LEFT", 8, top and 3 or -3)
-        label:SetWidth(18)
-        label:SetJustifyH("LEFT")
-        label:SetText(name .. ":")
-        local edit = CreateFrame("EditBox", nil, box, "InputBoxTemplate")
-        edit:SetHeight(20)
-        edit:SetPoint("LEFT", label, "RIGHT", 6, 0)
-        edit:SetPoint("RIGHT", box, "RIGHT", -6, 0)
-        edit:SetAutoFocus(false)
-        edit:SetJustifyH("LEFT")
-        edit:SetScript("OnEnterPressed", function(self) frame:Submit() self:ClearFocus() end)
-        edit:SetScript("OnEscapePressed", function(self) frame.x = nil frame:Read() self:ClearFocus() end)
-        edit:SetScript("OnEditFocusLost", function() frame.x = nil frame:Read() end)
-        frame[name .. "EditBox"] = edit
+    function frame:Reset()
+        for _, entry in ipairs(self.pool) do entry.tex:Hide() entry.tag:Hide() end
+        self.used = 0
     end
-    for _, spec in ipairs(BUTTONS) do
-        local button = CreateFrame("Button", nil, box)
-        button:SetSize(24, 24)
-        button:SetPoint(spec.from, box, spec.to, spec.x, spec.y)
-        local base = "128-redbutton-" .. spec.atlas
-        button:SetNormalAtlas(base)
-        button:SetPushedAtlas(base .. "-pressed")
-        button:SetHighlightAtlas(base .. "-highlight", "ADD")
-        button:SetScript("OnMouseDown", function() frame:Nudge(spec.dir) end)
-        frame[spec.dir .. "Button"] = button
+    function frame:Rect(r, g, b, a, left, bottom, width, height)
+        local entry = item(self)
+        entry.tex:SetColorTexture(r, g, b, a)
+        entry.tex:ClearAllPoints()
+        entry.tex:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left, bottom)
+        entry.tex:SetSize(math.max(width, 1), math.max(height, 1))
+        entry.tex:Show()
+        entry.tag:Hide()
     end
-    -- Blizzard's red dialog button, the kind Reset To Default uses
-    local center = CreateFrame("Button", nil, frame, "EditModeSystemSettingsDialogExtraButtonTemplate")
-    center:SetPoint("BOTTOM", frame, "BOTTOM", 0, 4)
-    if center.SetText then center:SetText(L["Center Horizontally"]) end
-    if center.SetOnClickHandler then center:SetOnClickHandler(function() frame:CenterHorizontally() end)
-    else center:SetScript("OnClick", function() frame:CenterHorizontally() end) end
-    frame.CenterButton = center
-    frame:SetScript("OnUpdate", function(self) self:Read() end)
+    function frame:Label(text, x, y)
+        local entry = item(self)
+        entry.tex:Hide()
+        entry.text:SetText(text)
+        entry.tag:ClearAllPoints()
+        entry.tag:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
+        local width = entry.text:GetStringWidth()
+        entry.tag:SetSize((tonumber(width) or 24) + 16, 20)
+        entry.tag:Show()
+    end
     return frame
 end
 
-local function reset(_, frame)
-    frame:Hide()
-    frame.layoutIndex = nil
+-- is Edit Mode open? (Blizzard's manager, or Organon's / FlareUI's library when it is the one editing)
+local function editing()
+    local manager = _G.EditModeManagerFrame
+    if manager and manager.IsShown and manager:IsShown() then return true end
+    if lib and lib.isEditing then return true end
+    local flare = flareLib()
+    return flare and flare.isEditing or false
 end
 
-local function register(editLib)
-    if editLib and editLib.internal and editLib.internal.CreatePool and editLib.internal.GetPool
-        and not editLib.internal:GetPool(KIND) then
-        editLib.internal:CreatePool(KIND, create, reset)
+local function drawZones(selected)
+    zones = zones or buildZones()
+    zones:Reset()
+    if not selected or not selected:GetLeft() or not editing() then return end
+    local u = UIParent:GetEffectiveScale()
+    local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+    local function box(frame)   -- left, right, bottom, top in UIParent units
+        local k = frame:GetEffectiveScale() / u
+        return frame:GetLeft() * k, frame:GetRight() * k, frame:GetBottom() * k, frame:GetTop() * k
     end
-end
-register(lib)
-
--- The "Position" rows for one frame: a collapsible title, then the nudge box. backend is "own" (Organon's
--- LibEditMode), "flare" (FlareUI's FlareEditMode) or "system" (a Blizzard frame, which has no `frame`).
-local function rows(editLib, frame, backend)
-    local T = editLib.SettingType
-    local open = false
-    local others = backend ~= "own"
-    return {
-        { name = "|cffffd100" .. L["Position"] .. "|r", kind = T.Expander, default = false,
-          hidden = others and function() return not Positioning.OthersEnabled() end or nil,
-          get = function() return open end,
-          set = function(_, value, fromReset) if fromReset then return end open = value and true or false end },
-        { name = L["Position"], kind = KIND, frame = frame, lib = editLib, backend = backend,
-          hidden = function() return not open end },
-    }
-end
-
-function Positioning.Rows(editLib, frame)
-    return rows(editLib, frame, "own")
-end
-
--- Blizzard's own Edit Mode frames (action bars, unit frames, chat, ...): LibEditMode lists extra rows beside
--- Blizzard's dialog for a system. Registered once, for every system the client knows.
-local registered = false
-function Positioning.RegisterBlizzard(editLib)
-    if registered or not (editLib and editLib.AddSystemSettings and Enum and Enum.EditModeSystem) then return end
-    registered = true
-    for _, id in pairs(Enum.EditModeSystem) do
-        if type(id) == "number" then editLib:AddSystemSettings(id, rows(editLib, nil, "system")) end
-    end
-end
-
--- FlareUI's frames: its FlareEditMode library keeps each frame's settings and lets another addon append rows
--- (ExtendFrameSettings). Every frame registered now or later gets the section, last; a frame with no settings
--- of its own gets just this one.
-local extended = setmetatable({}, { __mode = "k" })   -- frame -> the settings we last extended
-function Positioning.RegisterFlareUI(flare)
-    flare = flare or (LibStub and LibStub("FlareEditMode", true))
-    if not (flare and flare.ExtendFrameSettings and flare.frameSettings and flare.frameSelections) then return false end
-    register(flare)
-    if not (flare.internal and flare.internal.GetPool and flare.internal:GetPool(KIND)) then return false end
-    local function extend(frame)
-        if not flare.frameSelections[frame] then return end
-        if flare.frameSettings[frame] == nil then flare:AddFrameSettings(frame, {}) end
-        if extended[frame] == flare.frameSettings[frame] then return end
-        if flare:ExtendFrameSettings(frame, function() return rows(flare, frame, "flare") end) then
-            extended[frame] = flare.frameSettings[frame]
+    local others = otherFrames(selected)
+    local l, r, b, t = box(selected)
+    if not Positioning.Option("nudgeDistance") then return end
+    local cx, cy = (l + r) / 2, (b + t) / 2
+    local left, right, down, up = 0, sw, 0, sh    -- nearest limits, starting at the screen edges
+    for _, frame in ipairs(others) do
+        local ol, orr, ob, ot = box(frame)
+        if ob < t and ot > b then
+            if orr <= l and orr > left then left = orr end
+            if ol >= r and ol < right then right = ol end
+        end
+        if ol < r and orr > l then
+            if ot <= b and ot > down then down = ot end
+            if ob >= t and ob < up then up = ob end
         end
     end
-    for frame in pairs(flare.frameSelections) do extend(frame) end
-    hooksecurefunc(flare, "AddFrame", function(_, frame) extend(frame) end)
-    hooksecurefunc(flare, "AddFrameSettings", function(_, frame) extend(frame) end)
-    return true
+    -- one badge at the middle of each edge, just outside the frame: the free space to the next frame or screen edge
+    local OUT = 14
+    local function badge(size, x, y)
+        if size >= 1 then zones:Label(tostring(round(size * u, 0)), x, y) end
+    end
+    badge(l - left, l - OUT - 8, cy)
+    badge(right - r, r + OUT + 8, cy)
+    badge(up - t, cx, t + OUT)
+    badge(b - down, cx, b - OUT)
 end
+
+Positioning.DrawZones = drawZones   -- exposed for the tests
+local function hideZones() if zones then zones:Reset() end end
+
+-- the bar: two pixel boxes, three red buttons and a hint, anchored under the selected frame
+local function build()
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:SetSize(298, 80)
+    frame:SetFrameStrata("FULLSCREEN_DIALOG")
+    frame:SetClampedToScreen(true)
+    frame:EnableMouse(false)   -- only the boxes and buttons take the mouse, so the overlay still drags
+    frame:Hide()
+    frame:SetScript("OnHide", hideZones)
+    local function axis(label, x, vertical)
+        local text = frame:CreateFontString(nil, nil, "GameFontNormal")
+        text:SetText(label)
+        text:SetShadowOffset(1, -1)
+        local box = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+        box:SetSize(86, 20)
+        box.label = text
+        box:SetAutoFocus(false)
+        box:SetJustifyH("CENTER")
+        box:SetMaxLetters(6)
+        local function apply()
+            local value = tonumber(box:GetText())
+            if value and current then
+                Positioning.PlaceAtPixel(current, not vertical and value or nil, vertical and value or nil)
+            end
+        end
+        box:SetScript("OnEnterPressed", function(self) apply() self:ClearFocus() end)
+        box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        box:SetScript("OnEditFocusLost", function() apply() end)
+        -- the details live in a tooltip so the bar stays small
+        box:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:SetText(L["Pixels from the centre of the screen"], 1, 1, 1)
+            GameTooltip:AddLine(L["Arrow keys move the frame 1 px, Shift 10 px. Hold to keep moving."], nil, nil, nil, true)
+            GameTooltip:Show()
+        end)
+        box:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        return box
+    end
+    frame.XBox = axis(L["X"], 16, false)
+    frame.YBox = axis(L["Y"], 164, true)
+    frame.buttons = {}
+    local function red(label, index, onClick)
+        local button = CreateFrame("Button", nil, frame, "EditModeSystemSettingsDialogExtraButtonTemplate")
+        button:SetText(label)
+        frame.buttons[index] = button
+        if button.SetOnClickHandler then button:SetOnClickHandler(onClick) else button:SetScript("OnClick", onClick) end
+        return button
+    end
+    red(L["Center H"], 1, function() if current then Positioning.PlaceAt(current, 0, nil) end end)
+    red(L["Center V"], 2, function() if current then Positioning.PlaceAt(current, nil, 0) end end)
+    frame.PickButton = red(L["Mirror"], 3, function()
+        if picking then picking = nil refreshPick() return end
+        if current then picking = current refreshPick() end
+    end)
+    red(L["Undo"], 4, function()
+        if current and start and start.frame == current then Positioning.PlaceAtPixel(current, start.x, start.y) end
+    end)
+    -- one layout everywhere: X and Y on the first row, the four buttons on the second; nothing behind them
+    -- X and Y always; Center H over X and Center V over Y, and Mirror, only when their option is on; Undo when moved
+    function frame:Layout()
+        local center, mirror = Positioning.Option("nudgeCenter"), Positioning.Option("nudgeMirror")
+        local key = (center and "c" or "-") .. (mirror and "m" or "-")
+        if self.laidOut == key then return end
+        self.laidOut = key
+        local top = center and 28 or 0
+        local height = top + 36 + 26
+        self:SetSize(240, height)
+        local function place(box, x)
+            box.label:ClearAllPoints()
+            box.label:SetPoint("TOPLEFT", self, "TOPLEFT", x, -(top + 8))
+            box:SetWidth(70)
+            box:ClearAllPoints()
+            box:SetPoint("LEFT", box.label, "RIGHT", 8, 0)
+        end
+        place(self.XBox, 14)
+        place(self.YBox, 130)
+        local spots = { { 4, -4 }, { 120, -4 }, { 4, -(top + 34) }, { mirror and 120 or 4, -(top + 34) } }
+        for index, button in ipairs(self.buttons) do
+            button:ClearAllPoints()
+            button:SetPoint("TOPLEFT", self, "TOPLEFT", spots[index][1], spots[index][2])
+            button:SetSize(112, 22)
+            if index == 1 or index == 2 then button:SetShown(center) end
+            if index == 3 then button:SetShown(mirror) end
+        end
+        self.buttons[4]:SetShown(false)
+        self.barHeight = height
+    end
+    frame:SetScript("OnUpdate", function(self, elapsed)
+        self.elapsed = (self.elapsed or 0) + elapsed
+        if self.elapsed < 0.1 then return end
+        self.elapsed = 0
+        if not current or not editing() or not current:GetCenter() or (currentDialog and not currentDialog:IsShown())
+            or current.isSelected == false then self:Hide() return end
+        drawZones(current)
+        local x, y = Positioning.PixelOf(current)
+        local changed = x and y and start and start.frame == current and (math.abs(start.x - x) >= 1 or math.abs(start.y - y) >= 1)
+        self.buttons[4]:SetShown(changed and true or false)
+        if x then
+            if not self.XBox:HasFocus() then self.XBox:SetText(tostring(x)) end
+            if not self.YBox:HasFocus() then self.YBox:SetText(tostring(y)) end
+        end
+    end)
+    return frame
+end
+
+local function show(frame, dialog)
+    if frame ~= current then
+        local x, y
+        if frame then x, y = Positioning.PixelOf(frame) end
+        start = (x and y) and { frame = frame, x = x, y = y } or nil
+    end
+    current, currentDialog = frame, dialog
+    if not frame or not allowed(frame) then if bar then bar:Hide() end return end
+    bar = bar or build()
+    bar:ClearAllPoints()
+    bar:Layout()
+    local k = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local roomy = (frame:GetWidth() or 0) * k >= 260 and (frame:GetHeight() or 0) * k >= (bar.barHeight or 90) + 24
+    local gap = Positioning.Option("nudgeDistance") and 30 or 4   -- room for the distance badge on that edge
+    if roomy then
+        bar:SetPoint("BOTTOM", frame, "BOTTOM", 0, 10)
+    else
+        local bottom = frame:GetBottom()
+        if bottom and bottom * frame:GetEffectiveScale() < 90 then
+            bar:SetPoint("BOTTOM", frame, "TOP", 0, gap)
+        else
+            bar:SetPoint("TOP", frame, "BOTTOM", 0, -gap)
+        end
+    end
+    refreshPick()
+    bar:Show()
+end
+
+-- every way Edit Mode can show a frame's dialog tells us which frame was clicked
+local hooked = setmetatable({}, { __mode = "k" })
+local function hookDialog(dialog)
+    if type(dialog) ~= "table" or hooked[dialog] or not dialog.Update then return end
+    hooked[dialog] = true
+    hooksecurefunc(dialog, "Update", function(self, selection)
+        local frame = type(selection) == "table" and selection.parent
+        if frame then picked(frame) show(frame, self) end
+    end)
+end
+
+function Positioning.HookDialogs()
+    if lib and lib.internal then hookDialog(lib.internal.dialog) end
+    local flare = flareLib()
+    if flare and flare.internal then hookDialog(flare.internal.dialog) end
+    local blizzard = _G.EditModeSystemSettingsDialog
+    if blizzard and not hooked[blizzard] and blizzard.AttachToSystem then
+        hooked[blizzard] = true
+        hooksecurefunc(blizzard, "AttachToSystem", function(self, system)
+            if system then picked(system) show(system, self) end
+        end)
+    end
+end
+
+-- arrow keys move the frame being edited while the bar is showing and no box has the keyboard
+local ARROWS = { UP = { 0, 1 }, DOWN = { 0, -1 }, LEFT = { -1, 0 }, RIGHT = { 1, 0 } }
+local function arrowKeys()
+    local keys = CreateFrame("Frame", nil, UIParent)
+    keys:EnableKeyboard(true)
+    if keys.SetPropagateKeyboardInput then keys:SetPropagateKeyboardInput(true) end
+    local held, heldFor
+    local function step(key)
+        local dir = ARROWS[key]
+        if not (dir and bar and bar:IsShown() and current and editing()) or InCombatLockdown() or GetCurrentKeyBoardFocus() then return false end
+        local x, y = Positioning.PixelOf(current)
+        if not x then return false end
+        local size = IsShiftKeyDown() and 10 or 1
+        Positioning.PlaceAtPixel(current, x + dir[1] * size, y + dir[2] * size)
+        drawZones(current)
+        return true
+    end
+    keys:SetScript("OnKeyDown", function(self, key)
+        local handled = step(key)
+        held, heldFor = handled and key or nil, 0
+        if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(not handled) end
+    end)
+    keys:SetScript("OnKeyUp", function() held = nil end)
+    -- hold an arrow: after a short wait the frame keeps moving
+    keys:SetScript("OnUpdate", function(_, elapsed)
+        if not held then return end
+        if IsKeyDown and not IsKeyDown(held) then held = nil return end
+        heldFor = heldFor + elapsed
+        if heldFor > 0.4 then
+            heldFor = 0.4 - 0.04
+            if not step(held) then held = nil end
+        end
+    end)
+end
+
+-- every Blizzard frame Edit Mode can select, with or without a settings dialog
+local systemHooked = setmetatable({}, { __mode = "k" })
+local function hookSystems()
+    local manager = _G.EditModeManagerFrame
+    local list = manager and manager.registeredSystemFrames
+    if type(list) ~= "table" then return end
+    for _, system in pairs(list) do
+        if type(system) == "table" and not systemHooked[system] and system.SelectSystem then
+            systemHooked[system] = true
+            hooksecurefunc(system, "SelectSystem", function(self)
+                picked(self)
+                show(self, _G.EditModeSystemSettingsDialog and _G.EditModeSystemSettingsDialog.attachedToSystem == self
+                    and _G.EditModeSystemSettingsDialog or nil)
+            end)
+        end
+    end
+end
+
+function Positioning.Start()
+    Positioning.HookDialogs()
+    hookSystems()
+    arrowKeys()
+    if EditModeManagerFrame and EditModeManagerFrame.HookScript then
+        EditModeManagerFrame:HookScript("OnShow", function() Positioning.HookDialogs() hookSystems() end)
+        if EditModeManagerFrame.ClearSelectedSystem then
+            hooksecurefunc(EditModeManagerFrame, "ClearSelectedSystem", function() current = nil if bar then bar:Hide() end end)
+        end
+        EditModeManagerFrame:HookScript("OnHide", function() picking = nil current = nil if bar then bar:Hide() end end)
+    end
+end
+
+-- kept so older callers still work: the section is gone, the bar does the job
+function Positioning.Rows() return {} end

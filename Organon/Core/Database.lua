@@ -14,12 +14,14 @@ local DEFAULTS = {
     },
     lfg = {               -- Looking for Group: every feature is off until the player turns it on
         gearMenu = false,
-        showGroupBar = false,   -- the Group Filters button in the Groups header
-        showPlayerBar = false,  -- the Player Filters button in the Players header
+        inlineFilter = false,   -- the Filter button under the dropdowns
         menuTag = nil,    -- learned from Blizzard's gear menu the first time it opens
     },
     convenience = {       -- Quality of Life > Convenience
-        editModeNudge = true,   -- a Position section (X, Y and nudge buttons) in Blizzard's Edit Mode dialogs; Organon's own frames always have it
+        editModeNudge = false,  -- the positioning controls (X, Y, Undo, arrow keys) on Blizzard's and FlareUI's Edit Mode frames; Organon's own frames always have them
+        nudgeDistance = false,  -- distance badges at the four edges of the selected frame
+        nudgeCenter = false,    -- Center H and Center V buttons
+        nudgeMirror = false,    -- the Mirror button
     },
     junk = {              -- the Junk window: off until the player turns it on
         enabled = false,
@@ -40,7 +42,7 @@ local DEFAULTS = {
         useAuctionPrice = false, -- value stacks at Auctionator's price when it beats the vendor's (needs Auctionator)
         oneClickQuality = 0,  -- items up to this quality (0 grey, 1 white) delete on one Ctrl + Left Click
         showFreeSlots = true,  -- Edit Mode > Text: a "Bag slots free/total" line above the window
-        markClick = true,     -- a modifier click marks an item
+        markClick = false,    -- a modifier click marks an item
         markKey = "ctrl-alt", -- which one: "ctrl-alt", "ctrl-shift", "alt-shift" or "ctrl-alt-shift"
         markButton = false,   -- FlareUI's bags only: a coin button under the bag buttons; drop an item on it to mark it
         marks = {},           -- [itemID] = "junk" | "keep", for every character

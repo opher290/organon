@@ -8,7 +8,7 @@ for _, flareLoaded in ipairs({ false, true }) do
     local frame = ns.SettingsWindow.GetFrame()
     Helpers.hoverAll(frame)
     local text = table.concat(Helpers.texts(frame), "\n")
-    for _, expected in ipairs({ "Group Filters", "Player Filters", "Playstyle" }) do
+    for _, expected in ipairs({ "Groups", "Players", "Playstyle", "Filter" }) do
         assert(text:find(expected, 1, true), "preview text: " .. expected)
     end
 end

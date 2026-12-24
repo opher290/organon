@@ -13,11 +13,11 @@ local L = ns.L
 local Inc = {}
 ns.Incinerator = Inc
 
--- the brazier picture the player chose, a 64x64 TGA of their own screenshot of the Blizzard icon
-local ICON = "Interface\\AddOns\\Organon\\Media\\incinerator.tga"
+-- the brazier picture the player chose: Blizzard's own oven icon
+local ICON = "Interface\\Icons\\achievement_cooking_masteroftheoven"
 local ARM_SECONDS = 15
-local PLATE_W, PLATE_H = 21, 20   -- covers the broom in the sort button's frame
-local ICON_W, ICON_H = 19, 19     -- the picture on it (the brazier is taller than wide)
+local PLATE_W, PLATE_H = 17, 16   -- covers the broom in the sort button's frame: the frame art has empty margin round its octagon,
+local ICON_W, ICON_H = 17, 16     -- so the window inside the ring is about 17 x 16 of the button's 28 x 26
 Inc.PLACEMENTS = {
     { id = "menu", label = L["Bag portrait menu"] },
     { id = "sort", label = L["Beside the sort button"] },
@@ -148,7 +148,7 @@ function Inc.RegisterPopups()
         timeout = 0, whileDead = 1, hideOnEscape = 1,
     }
     StaticPopupDialogs["ORGANON_INCINERATE_AUTO"] = {
-        text = L["Always incinerate %s?\nIt will be destroyed the moment it reaches your bags. Take it off the list in the bag menu or the Junk Incinerator settings."],
+        text = L["Always incinerate %s?\nIt is destroyed with one click of the incinerator whenever it is in your bags. Take it off the list in the bag menu or the Junk Incinerator settings."],
         button1 = L["Add to list"],
         button2 = L["Just this once"],
         OnAccept = function(_, data) Inc.Add(data.id) end,
@@ -181,6 +181,21 @@ function Inc.Pending()
     return n
 end
 
+local notifiedAt, notifiedCount = 0, 0
+-- Tells the player once in a while that listed items are in their bags and a click will destroy them.
+function Inc.Notify()
+    if not Inc.Enabled() then return end
+    local n = Inc.Pending()
+    if n == 0 then notifiedCount = 0 return end
+    local now = GetTime and GetTime() or 0
+    if n > notifiedCount or now - notifiedAt > 120 then
+        if n ~= notifiedCount or now - notifiedAt > 120 then
+            ns:Print(string.format(L["%d listed stacks are in your bags. Click the incinerator to destroy them."], n))
+        end
+    end
+    notifiedAt, notifiedCount = now, n
+end
+
 function Inc.Sweep()
     local c = cfg()
     if not c or not next(c.list) then return end
@@ -203,10 +218,8 @@ function Inc.Sweep()
                 end
                 blocked = false
                 ns:Print(string.format(L["Incinerated %s (auto list)."], info.hyperlink or itemName(info.itemID)))
-                if C_Timer and C_Timer.After and not sweepQueued then
-                    sweepQueued = true
-                    C_Timer.After(0.3, function() sweepQueued = false; Inc.Sweep() end)
-                end
+                local left = Inc.Pending()
+                if left > 0 then ns:Print(string.format(L["%d more listed stacks: click again."], left)) end
                 return
             end
         end
@@ -226,7 +239,7 @@ end
 local function onClick(self, mouseButton)
     if mouseButton == "RightButton" then Inc.Arm(false) return end
     if cursorItem() then Inc.Prompt() return end
-    if blocked and Inc.Pending() > 0 then Inc.Sweep() return end
+    if Inc.Pending() > 0 and not armed then Inc.Sweep() return end
     Inc.Arm(not armed)
 end
 
@@ -238,26 +251,32 @@ function Inc.CreateButton(parent, w, h, name)
     if ns.Atlas.Exists("bags-button-autosort-up") then
         b:SetNormalAtlas("bags-button-autosort-up")
         if ns.Atlas.Exists("bags-button-autosort-down") then b:SetPushedAtlas("bags-button-autosort-down") end
-    end
-    -- The sort button's frame has its broom drawn into it, so an opaque black plate (Blizzard's own black
-    -- action-bar backing) goes over the broom first, rounded like the frame's window, and the picture sits on it.
-    b.plate = b:CreateTexture(nil, "ARTWORK", nil, 1)
-    b.plate:SetSize(PLATE_W, PLATE_H)
-    b.plate:SetPoint("CENTER")
-    if ns.Atlas.Exists("UI-HUD-ActionBar-IconFrame-Background") then
-        b.plate:SetAtlas("UI-HUD-ActionBar-IconFrame-Background")
     else
-        b.plate:SetColorTexture(0.04, 0.03, 0.02, 1)
+        -- no sort-button frame art by that name: a thin grey border round the picture until the real one is copied
+        b.fallbackEdge = {}
+        for i = 1, 4 do
+            local line = b:CreateTexture(nil, "OVERLAY", nil, 1)
+            line:SetColorTexture(0.5, 0.5, 0.5, 1)
+            b.fallbackEdge[i] = line
+        end
+        local e = b.fallbackEdge
+        e[1]:SetPoint("TOPLEFT"); e[1]:SetPoint("TOPRIGHT"); e[1]:SetHeight(1)
+        e[2]:SetPoint("BOTTOMLEFT"); e[2]:SetPoint("BOTTOMRIGHT"); e[2]:SetHeight(1)
+        e[3]:SetPoint("TOPLEFT"); e[3]:SetPoint("BOTTOMLEFT"); e[3]:SetWidth(1)
+        e[4]:SetPoint("TOPRIGHT"); e[4]:SetPoint("BOTTOMRIGHT"); e[4]:SetWidth(1)
     end
-    b.icon = b:CreateTexture(nil, "ARTWORK", nil, 2)
+    -- As FlareUI draws its own buttons by the sort button: the picture fills the broom's area (17 x 16) inside the
+    -- frame, rounded by Blizzard's action-bar icon mask, so the frame's dark rim shows all round.
+    b.icon = b:CreateTexture(nil, "OVERLAY")
     b.icon:SetSize(ICON_W, ICON_H)
-    b.icon:SetPoint("CENTER")
+    b.icon:SetPoint("CENTER", 0, 0)
     b.icon:SetTexture(ICON)
+    b.icon:SetTexCoord(0.1, 0.9, 0.1, 0.9)
     local mask = b.CreateMaskTexture and b:CreateMaskTexture()
     if type(mask) == "table" then
-        mask:SetAtlas("UI-HUD-ActionBar-IconFrame-Mask")
-        mask:SetAllPoints(b.plate)
-        b.plate:AddMaskTexture(mask)
+        mask:SetAtlas("UI-HUD-ActionBar-IconFrame-Mask", TextureKitConstants and TextureKitConstants.IgnoreAtlasSize)
+        mask:SetAllPoints(b.icon)
+        b.icon:AddMaskTexture(mask)
     end
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     b.edge = b:CreateTexture(nil, "OVERLAY", nil, 2)
@@ -278,6 +297,26 @@ function Inc.CreateButton(parent, w, h, name)
     return b
 end
 
+-- Takes the frame art from the real sort button, whatever the game calls it, so the border always matches.
+function Inc.StyleFrom(b, sort)
+    if b.styled or not (b and sort and sort.GetNormalTexture) then return end
+    local normal = sort:GetNormalTexture()
+    if not normal then return end
+    local atlas = normal.GetAtlas and normal:GetAtlas()
+    local file = normal.GetTexture and normal:GetTexture()
+    if atlas then b:SetNormalAtlas(atlas)
+    elseif file then
+        b:SetNormalTexture(file)
+        local nt = b:GetNormalTexture()
+        if nt and normal.GetTexCoord then nt:SetTexCoord(normal:GetTexCoord()) end
+    else return end
+    local pushed = sort.GetPushedTexture and sort:GetPushedTexture()
+    local pAtlas = pushed and pushed.GetAtlas and pushed:GetAtlas()
+    if pAtlas then b:SetPushedAtlas(pAtlas) end
+    for _, line in ipairs(b.fallbackEdge or {}) do line:Hide() end
+    b.styled = true
+end
+
 function Inc.Get() return button end
 
 -- (re)places the sort-side button, or hides it
@@ -294,7 +333,11 @@ function Inc.Place()
     w, h = tonumber(w) or 0, tonumber(h) or 0
     if not button then button = Inc.CreateButton(frame, w, h, "Organon_IncineratorButton") end
     if button:GetParent() ~= frame then button:SetParent(frame) end
+    Inc.StyleFrom(button, sort)
     button:SetSize(w > 0 and w or 28, h > 0 and h or 26)
+    -- FlareUI (or any bag addon) may scale the sort button: take the same on-screen size
+    local want, have = sort.GetEffectiveScale and sort:GetEffectiveScale(), frame and frame.GetEffectiveScale and frame:GetEffectiveScale()
+    if type(want) == "number" and type(have) == "number" and have > 0 and want > 0 then button:SetScale(want / have) end
     -- to the left of the sort button, or of FlareUI's category filter button or row when it has one showing
     local anchor = sort
     local fui = _G.FlareUI
@@ -355,25 +398,47 @@ function Inc.CreateRing(frame, w, h)
     return ring
 end
 
--- Lit while an item is carried over the bag button: Blizzard's own highlight for that button, locked on and
--- tinted gold (it is made for the button's shape); a gold ring where the button has none.
+-- Lit while an item is carried over the bag button: a soft gold glow on the bag picture inside the ring, over the
+-- picture and under the ring's own rim, round like the button.
+local function innerGlow(portrait)
+    if portrait.organonGlow then return portrait.organonGlow end
+    -- on a frame of its own, above the button's picture whatever layer that is on
+    local holder = CreateFrame("Frame", nil, portrait)
+    holder:SetAllPoints(portrait)
+    holder:SetFrameLevel((portrait:GetFrameLevel() or 1) + 10)
+    holder:EnableMouse(false)
+    local glow = holder:CreateTexture(nil, "OVERLAY", nil, 7)
+    glow:SetPoint("CENTER")
+    glow:SetBlendMode("ADD")
+    -- the glow FlareUI gives its own bag orbs (SetHighlightAtlas "bag-border-highlight", Blizzard's art), drawn
+    -- round and inside the ring: the circle mask keeps its square corners off the bag picture's edge
+    if ns.Atlas.Exists("bag-border-highlight") then
+        glow:SetAtlas("bag-border-highlight")
+    else
+        glow:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.5)
+    end
+    local mask = holder.CreateMaskTexture and holder:CreateMaskTexture()
+    if type(mask) == "table" then
+        mask:SetAtlas("CircleMaskScalable")
+        mask:SetAllPoints(glow)
+        glow:AddMaskTexture(mask)
+    end
+    glow:Hide()
+    portrait.organonGlow = glow
+    return glow
+end
+
 local function lightPortrait(portrait, on)
-    local highlight = portrait.GetHighlightTexture and portrait:GetHighlightTexture()
-    if type(highlight) == "table" and highlight.SetVertexColor then
-        if on then
-            highlight:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
-            portrait:LockHighlight()
-        else
-            portrait:UnlockHighlight()
-            highlight:SetVertexColor(1, 1, 1)
-        end
-        return
+    local glow = innerGlow(portrait)
+    if on then
+        -- sized when it lights, the button's size is only known once it is laid out
+        local w, h = tonumber(portrait:GetWidth()) or 0, tonumber(portrait:GetHeight()) or 0
+        if w < 8 then w = 76 end
+        if h < 8 then h = w end
+        local k = 0.8
+        glow:SetSize(w * k, h * k)
     end
-    if not portrait.organonGlow then
-        local w, h = portrait:GetSize()
-        portrait.organonGlow = Inc.CreateRing(portrait, w, h)
-    end
-    portrait.organonGlow:SetShown(on and true or false)
+    glow:SetShown(on and true or false)
 end
 
 local function closeMenus()
@@ -390,21 +455,20 @@ local function dropOn(portrait)
     Inc.Prompt()
 end
 
--- Entries for the menu: only the list, to manage it.
+-- Entries for the menu: one link to the lists on the settings page.
 function Inc.Extend(root)
     root:CreateDivider()
     root:CreateTitle(L["Junk Incinerator"])
-    local count = Inc.Count()
-    local list = root:CreateButton(string.format(L["Auto-incinerate list (%d)"], count))
-    if count == 0 then
-        list:CreateTitle(L["Nothing listed yet. Drop an item on the bag button."])
-    else
-        for _, entry in ipairs(Inc.Entries()) do
-            list:CreateButton(entry.name, function() Inc.Remove(entry.id) end)
-        end
-        list:CreateDivider()
-        list:CreateButton(L["Clear list"], function() Inc.Clear() end)
+    local waiting = Inc.Pending()
+    if waiting > 0 then
+        root:CreateButton(string.format(L["Incinerate listed items (%d)"], waiting), function() Inc.Sweep() end)
     end
+    root:CreateButton(string.format(L["Manage list (%d)..."], Inc.Count()), function() Inc.OpenSettings() end)
+end
+
+-- opens Organon's settings on the page that holds the lists
+function Inc.OpenSettings()
+    if ns.SettingsWindow and ns.SettingsWindow.Show then ns.SettingsWindow.Show(L["Bags & Looting"]) end
 end
 
 local registered = {}
@@ -479,8 +543,10 @@ function Inc.Start()
             end
         end
     end)
-    ns:RegisterEvent("BAG_UPDATE_DELAYED", function() Inc.Sweep() end)
-    ns:RegisterEvent("PLAYER_REGEN_ENABLED", function() Inc.Sweep() end)
+    -- the game only lets a click destroy an item, so listed items are never deleted from an event: the player is
+    -- told they are waiting, and the incinerator button (or the bag menu entry) destroys one stack per click
+    ns:RegisterEvent("BAG_UPDATE_DELAYED", function() Inc.Notify() end)
+    ns:RegisterEvent("PLAYER_REGEN_ENABLED", function() Inc.Notify() end)
     local fui = _G.FlareUI
     local filter = type(fui) == "table" and fui.Bags and fui.Bags.Filter
     if filter and filter.Place and hooksecurefunc then hooksecurefunc(filter, "Place", function() Inc.Place() end) end

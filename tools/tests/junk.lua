@@ -186,11 +186,12 @@ for _, flareLoaded in ipairs({ false, true }) do
     local env2, ns2 = Helpers.load("Organon")
     env2.C_AddOns.IsAddOnLoaded = function(name) return flareLoaded and name == "FlareUI" end
     Helpers.fire(env2, "ADDON_LOADED", "Organon")
+    ns2.db.junk.incinerator.list[40] = true
     ns2.SettingsWindow.Show("Bags & Looting")
     local win = ns2.SettingsWindow.GetFrame()
     Helpers.hoverAll(win)
     local text = table.concat(Helpers.texts(win), "\n")
-    for _, needle in ipairs({ "Frayed Cloak", "Marked as junk", "1s 20c", "12c", "Auctionator", "3s" }) do
+    for _, needle in ipairs({ "Frayed Cloak", "Marked as junk", "1s 20c", "12c", "Auctionator", "3s", "item:40", "Drop an item here to add it" }) do
         assert(text:find(needle, 1, true), "Junk preview text missing: " .. needle)
     end
 end

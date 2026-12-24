@@ -213,6 +213,71 @@ function Widgets.Slider(parent, min, max, step, get, set, format, enabled)
     return slider
 end
 
+-- A dropdown for a feature with options inside it, as FlareUI does for Character Sheet Enchants: the closed box says Off, or
+-- names what is ticked; the menu holds an Off entry, a divider, and a tick for each option.
+--   tokens = { { id = "x", label = "...", info = { title, desc, preview } (optional, shown while the pointer is on it) }, ... }
+--   get(id) -> boolean, set(id, boolean), clear() switches everything off
+function Widgets.ToggleDropdown(parent, tokens, get, set, clear, enabled)
+    local function summary()
+        local names = {}
+        for _, token in ipairs(tokens) do
+            if get(token.id) then names[#names + 1] = token.label end
+        end
+        if #names == 0 then return ns.L["Off"] end
+        local text = table.concat(names, ", ")
+        if #text > 26 then text = string.format(ns.L["%d selected"], #names) end
+        return text
+    end
+    local look = theme()
+    local ok, dropdown = pcall(CreateFrame, "DropdownButton", nil, parent, look and look.dropdownTemplate or "WowStyle1DropdownTemplate")
+    if not (ok and type(dropdown) == "table" and type(dropdown.SetupMenu) == "function") then
+        ok, dropdown = pcall(CreateFrame, "DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+    end
+    if ok and type(dropdown) == "table" and type(dropdown.SetupMenu) == "function" then
+        dropdown:SetWidth(200)
+        local function paintText()
+            local text = summary()
+            if dropdown.OverrideText then dropdown:OverrideText(text)
+            elseif dropdown.SetText then dropdown:SetText(text) end
+        end
+        dropdown:SetupMenu(function(_, root)
+            local anyOn = false
+            for _, token in ipairs(tokens) do if get(token.id) then anyOn = true end end
+            root:CreateRadio(ns.L["Off"], function() return not anyOn end, function() clear(); paintText() end)
+            root:CreateDivider()
+            for _, token in ipairs(tokens) do
+                local entry = root:CreateCheckbox(token.label, function() return get(token.id) end,
+                    function() set(token.id, not get(token.id)); paintText() end)
+                if token.info and entry and entry.SetOnEnter then
+                    entry:SetOnEnter(function() ns.SettingsWindow.SetInfo(token.info) end)
+                    if entry.SetOnLeave then entry:SetOnLeave(function() ns.SettingsWindow.ClearInfo() end) end
+                end
+            end
+        end)
+        function dropdown:Refresh()
+            if self.GenerateMenu then self:GenerateMenu() end
+            paintText()
+            if self.SetEnabled then self:SetEnabled(isEnabled(enabled)) end
+        end
+        if look and look.SkinDropdown then look.SkinDropdown(dropdown) end
+        dropdown:Refresh()
+        return dropdown
+    end
+    -- no dropdown button in this game: one button that switches everything on, or off
+    local button = Widgets.Button(parent, summary(), 200, 24)
+    button:SetScript("OnClick", function(self)
+        local anyOn = false
+        for _, token in ipairs(tokens) do if get(token.id) then anyOn = true end end
+        if anyOn then clear() else for _, token in ipairs(tokens) do set(token.id, true) end end
+        self:SetText(summary())
+    end)
+    function button:Refresh()
+        self:SetText(summary())
+        if isEnabled(enabled) then self:Enable() else self:Disable() end
+    end
+    return button
+end
+
 -- Section headers ------------------------------------------------------------------
 -- Level 1: large title (for example "License"). Level 2: smaller title. The theme dresses them.
 function Widgets.Header(parent, text, level)
@@ -310,7 +375,17 @@ function Widgets.Stack(parent, options)
         end
     end
 
+    -- a half-width row waits for its partner on the right: the next row, if it is half too, shares its line
+    function stack:Flush()
+        if self.pendingHalf then
+            self.y = self.y - self.pendingHalf
+            self.pendingHalf = nil
+            self.empty = false
+        end
+    end
+
     function stack:EndSection()
+        self:Flush()
         if not self.box then return end
         self.y = self.y - 6
         self.box:SetHeight(self.boxTop - self.y)
@@ -334,14 +409,36 @@ function Widgets.Stack(parent, options)
         local look = theme()
         local fonts = look and look.rowFonts or { label = "heading", value = "body" }
         local height = look and look.stackRowHeight or self.rowHeight
+        local half = info and info.half and true or false
+        local side = "full"
+        if half then side = self.pendingHalf and "right" or "left" else self:Flush() end
         local plate = (look and look.RowPlate or Widgets.PlainRow)(self.parent)
-        plate:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x, self.y)
-        plate:SetPoint("TOPRIGHT", self.parent, "TOPRIGHT", -self.right, self.y)
+        if side == "left" then
+            plate:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x, self.y)
+            plate:SetPoint("TOPRIGHT", self.parent, "TOP", -6, self.y)
+        elseif side == "right" then
+            plate:SetPoint("TOPLEFT", self.parent, "TOP", 6, self.y)
+            plate:SetPoint("TOPRIGHT", self.parent, "TOPRIGHT", -self.right, self.y)
+        else
+            -- an option that belongs to the feature row above it (info.child = 1, or 2 when it belongs to another
+            -- option) is set in from the left, with a thin bronze rail beside it
+            local depth = info and tonumber(info.child == true and 1 or info.child) or 0
+            local indent = depth * 22
+            plate:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x + indent, self.y)
+            plate:SetPoint("TOPRIGHT", self.parent, "TOPRIGHT", -self.right, self.y)
+            if depth > 0 then
+                local rail = self.parent:CreateTexture(nil, "BORDER")
+                rail:SetColorTexture(0.55, 0.42, 0.24, 0.55)
+                rail:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x + indent - 8, self.y)
+                rail:SetSize(1, height)
+            end
+        end
+        self.rowSide = side
         plate:SetHeight(height - (look and look.stackRowGap or 2))
         local label = ns.Skin.CreateLabel(self.parent, fonts.label, text)
         label:SetPoint("LEFT", plate, "LEFT", 12, 0)
         if look and look.controlsRight then
-            label:SetPoint("RIGHT", plate, "RIGHT", -(self.controlsRoom or 290), 0)    -- up to the control's room
+            label:SetPoint("RIGHT", plate, "RIGHT", -(half and 52 or (self.controlsRoom or 290)), 0)    -- up to the control's room
         else
             label:SetWidth(self.controlX - 24)
         end
@@ -355,6 +452,11 @@ function Widgets.Stack(parent, options)
     end
 
     local function endRow(self, height)
+        if self.rowSide == "left" then
+            self.pendingHalf = height          -- the partner goes beside it on the same line
+            return
+        end
+        self.pendingHalf = nil
         self.y = self.y - height
         self.empty = false
     end
@@ -431,6 +533,14 @@ function Widgets.Stack(parent, options)
         return dropdown
     end
 
+    function stack:ToggleDropdown(text, tokens, get, set, clear, enabled, info)
+        local label, height, plate, _, row = beginRow(self, text, info)
+        local dropdown = Widgets.ToggleDropdown(self.parent, tokens, get, reloadAfter(set, info), clear, enabled)
+        place(self, dropdown, plate, row, label, enabled)
+        endRow(self, height)
+        return dropdown
+    end
+
     function stack:Slider(text, min, max, step, get, set, format, enabled, info)
         local label, height, plate, _, row = beginRow(self, text, info)
         local slider = Widgets.Slider(self.parent, min, max, step, get, reloadAfter(set, info), format, enabled)
@@ -448,8 +558,108 @@ function Widgets.Stack(parent, options)
         return button
     end
 
+    -- A row of tabs above a block of content: one is selected, a click selects another. They are Blizzard's own tab
+    -- buttons (the Game and AddOns tabs of its settings), every tab from the same art with its own selected state. Only a
+    -- game without that button gets a plain stand-in.
+    --   stack:Tabs({ { id = "a", label = "First" }, ... }, get, set, info)
+    function stack:Tabs(items, get, set, info)
+        self:Flush()
+        local TAB_H, GAP, PAD = 30, 4, 18
+        local bar = CreateFrame("Frame", nil, self.parent)
+        bar:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x + 4, self.y)
+        bar:SetPoint("TOPRIGHT", self.parent, "TOPRIGHT", -self.right, self.y)
+        bar:SetHeight(TAB_H + 2)
+        if info then
+            info = { title = info.title, desc = info.desc, tip = info.tip, default = info.default, preview = info.preview, previewHeight = info.previewHeight }
+        end
+        local buttons = {}
+        local function paint()
+            local selected = get()
+            for _, tab in ipairs(buttons) do
+                local on = tab.id == selected
+                if tab.native then
+                    if tab.SetTabSelected then tab:SetTabSelected(on)
+                    elseif on and PanelTemplates_SelectTab then PanelTemplates_SelectTab(tab)
+                    elseif PanelTemplates_DeselectTab then PanelTemplates_DeselectTab(tab) end
+                else
+                    tab.back:SetColorTexture(on and 0.20 or 0.06, on and 0.15 or 0.05, on and 0.08 or 0.04, on and 0.95 or 0.85)
+                    tab.bar:SetShown(on)
+                    if on then tab.text:SetTextColor(1, 0.84, 0.5) else tab.text:SetTextColor(0.78, 0.74, 0.66) end
+                end
+            end
+        end
+
+        -- Blizzard's own tab button, sized to its label with the art's side margins so it is never clipped
+        local function nativeTab(item)
+            local made, tab = pcall(CreateFrame, "Button", nil, bar, "PanelTopTabButtonTemplate")
+            if not (made and type(tab) == "table" and tab.SetText) then return nil end
+            tab.native = true
+            tab:SetText(item.label)
+            local fs = tab.GetFontString and tab:GetFontString()
+            if type(fs) ~= "table" then fs = tab.Text end
+            local width = type(fs) == "table" and fs.GetStringWidth and fs:GetStringWidth()
+            if type(width) ~= "number" or width < 10 then width = #item.label * 8 end
+            tab:SetWidth(math.ceil(width) + 48)
+            return tab, 0
+        end
+
+        -- the stand-in for a game without that button: a dark plate, bronze edge, gold bar under the selected one
+        local function plainTab(item)
+            local tab = CreateFrame("Button", nil, bar)
+            tab:SetHeight(TAB_H)
+            tab.back = tab:CreateTexture(nil, "BACKGROUND")
+            tab.back:SetAllPoints()
+            for _, side in ipairs({ "TOP", "LEFT", "RIGHT" }) do
+                local line = tab:CreateTexture(nil, "BORDER")
+                line:SetColorTexture(0.55, 0.42, 0.24, 1)
+                if side == "TOP" then
+                    line:SetPoint("TOPLEFT"); line:SetPoint("TOPRIGHT"); line:SetHeight(1)
+                elseif side == "LEFT" then
+                    line:SetPoint("TOPLEFT"); line:SetPoint("BOTTOMLEFT"); line:SetWidth(1)
+                else
+                    line:SetPoint("TOPRIGHT"); line:SetPoint("BOTTOMRIGHT"); line:SetWidth(1)
+                end
+            end
+            tab.bar = tab:CreateTexture(nil, "ARTWORK")
+            tab.bar:SetColorTexture(1, 0.82, 0.3, 1)
+            tab.bar:SetPoint("BOTTOMLEFT"); tab.bar:SetPoint("BOTTOMRIGHT"); tab.bar:SetHeight(3)
+            tab.text = ns.Skin.CreateLabel(tab, "heading", item.label)
+            tab.text:SetPoint("CENTER", tab, "CENTER", 0, 1)
+            local width = tab.text.GetStringWidth and tab.text:GetStringWidth()
+            if type(width) ~= "number" or width < 10 then width = #item.label * 8 end
+            tab:SetWidth(math.ceil(width) + PAD * 2)
+            tab:SetScript("OnEnter", function() if tab.id ~= get() then tab.back:SetColorTexture(0.12, 0.09, 0.05, 0.95) end end)
+            tab:SetScript("OnLeave", paint)
+            return tab, GAP
+        end
+
+        local previous
+        for _, item in ipairs(items) do
+            local tab, gap = nativeTab(item)
+            if not tab then tab, gap = plainTab(item) end
+            tab.id = item.id
+            if previous then tab:SetPoint("LEFT", previous, "RIGHT", gap, 0)
+            else tab:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, 0) end
+            tab:SetScript("OnClick", function()
+                if ns.Sounds and ns.Sounds.Play then ns.Sounds.Play("click") end
+                set(item.id)
+                self:Refresh()
+            end)
+            watch(tab, info, nil)
+            buttons[#buttons + 1] = tab
+            previous = tab
+        end
+        function bar:Refresh() paint() end
+        table.insert(self.controls, bar)
+        paint()
+        self.y = self.y - TAB_H - 2
+        self.empty = false
+        return bar
+    end
+
     -- A wrapped paragraph in the white body font.
     function stack:Paragraph(text)
+        self:Flush()
         local label = ns.Skin.CreateLabel(self.parent, "body", text)
         label:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x + 12, self.y - 2)
         label:SetWidth(self.textWidth)
@@ -462,10 +672,10 @@ function Widgets.Stack(parent, options)
         return label
     end
 
-    function stack:Gap(amount) self.y = self.y - amount end
+    function stack:Gap(amount) self:Flush(); self.y = self.y - amount end
 
     -- Total height used so far.
-    function stack:Height() return self.start - self.y end
+    function stack:Height() self:Flush(); return self.start - self.y end
 
     return stack
 end
