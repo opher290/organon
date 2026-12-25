@@ -25,7 +25,7 @@ everything is off until you turn it on. `/organon` opens the settings.
 
 ### settings
 
-a window in the manner of blizzard's own settings, or flareui's when flareui is loaded. flareui is never required.
+a window in the manner of blizzard's own settings, or flareui's when flareui is loaded. flareui is never required. sections fold shut.
 
 ### looking for group
 
@@ -51,10 +51,17 @@ marking is a key click on an item in your bags, loot or a chat link: once for ju
 clears it. with flareui's bags there is also a small coin button for it.
 
 the incinerator destroys an item on purpose, always after a confirmation, and can remember what should go the
-moment it reaches your bags. it lives in the bag's portrait menu, or beside the sort button.
+moment it reaches your bags. it lives in the bag's portrait menu, or beside the sort button. the game won't let
+an addon delete on its own, so listed items go on your next click. an option makes room when the bags are full:
+a loot click first destroys a listed stack, or the cheapest junk worth less than the loot.
 
 lists keeps all of it in one place: auto-incinerate, marked as junk, marked to keep, hidden from the window.
 drop an item on the box to add it, take one off with its red cross.
+
+### tooltips
+
+waylaid crates: hover a crate and a favor line shows the cheapest way to fill it, priced from auctionator's last
+scan. hold shift to list everything it takes, cheapest first. needs auctionator.
 
 ### quality of life
 

@@ -292,6 +292,12 @@ end
 Positioning.DrawZones = drawZones   -- exposed for the tests
 local function hideZones() if zones then zones:Reset() end end
 
+-- The key frame only listens while the controls are showing, so ordinary play (and combat) never touches it.
+local keysFrame
+local function listen(on)
+    if keysFrame then keysFrame:EnableKeyboard(on and true or false) end
+end
+
 -- the bar: two pixel boxes, three red buttons and a hint, anchored under the selected frame
 local function build()
     local frame = CreateFrame("Frame", nil, UIParent)
@@ -300,7 +306,8 @@ local function build()
     frame:SetClampedToScreen(true)
     frame:EnableMouse(false)   -- only the boxes and buttons take the mouse, so the overlay still drags
     frame:Hide()
-    frame:SetScript("OnHide", hideZones)
+    frame:SetScript("OnShow", function() listen(true) end)
+    frame:SetScript("OnHide", function() hideZones() listen(false) end)
     local function axis(label, x, vertical)
         local text = frame:CreateFontString(nil, nil, "GameFontNormal")
         text:SetText(label)
@@ -453,8 +460,15 @@ end
 local ARROWS = { UP = { 0, 1 }, DOWN = { 0, -1 }, LEFT = { -1, 0 }, RIGHT = { 1, 0 } }
 local function arrowKeys()
     local keys = CreateFrame("Frame", nil, UIParent)
-    keys:EnableKeyboard(true)
+    keysFrame = keys
+    keys:EnableKeyboard(false)
+    local propagating = true   -- SetPropagateKeyboardInput is blocked in combat, so it is only called when it must change
     if keys.SetPropagateKeyboardInput then keys:SetPropagateKeyboardInput(true) end
+    local function propagate(value)
+        if value == propagating or InCombatLockdown() or not keys.SetPropagateKeyboardInput then return end
+        propagating = value
+        keys:SetPropagateKeyboardInput(value)
+    end
     local held, heldFor
     local function step(key)
         local dir = ARROWS[key]
@@ -466,20 +480,20 @@ local function arrowKeys()
         drawZones(current)
         return true
     end
-    keys:SetScript("OnKeyDown", function(self, key)
+    keys:SetScript("OnKeyDown", function(_, key)
         local handled = step(key)
         held, heldFor = handled and key or nil, 0
-        if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(not handled) end
+        propagate(not handled)
     end)
-    keys:SetScript("OnKeyUp", function() held = nil end)
+    keys:SetScript("OnKeyUp", function() held = nil propagate(true) end)
     -- hold an arrow: after a short wait the frame keeps moving
     keys:SetScript("OnUpdate", function(_, elapsed)
         if not held then return end
-        if IsKeyDown and not IsKeyDown(held) then held = nil return end
+        if IsKeyDown and not IsKeyDown(held) then held = nil propagate(true) return end
         heldFor = heldFor + elapsed
         if heldFor > 0.4 then
             heldFor = 0.4 - 0.04
-            if not step(held) then held = nil end
+            if not step(held) then held = nil propagate(true) end
         end
     end)
 end
@@ -506,6 +520,10 @@ function Positioning.Start()
     Positioning.HookDialogs()
     hookSystems()
     arrowKeys()
+    -- combat: nothing of ours may hold the keyboard
+    local combat = CreateFrame("Frame")
+    combat:RegisterEvent("PLAYER_REGEN_DISABLED")
+    combat:SetScript("OnEvent", function() if bar then bar:Hide() end listen(false) end)
     if EditModeManagerFrame and EditModeManagerFrame.HookScript then
         EditModeManagerFrame:HookScript("OnShow", function() Positioning.HookDialogs() hookSystems() end)
         if EditModeManagerFrame.ClearSelectedSystem then

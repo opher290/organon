@@ -61,13 +61,13 @@ ns.SettingsUI.AddPage(L["Looking for Group"], function(content)
         function(value) ns.db.lfg.gearMenu = value end, true, {
             desc = L["Adds Organon's filters to the Group Browser's gear menu, under `Show All Level Ranges`:\n* Playstyle: only groups of one playstyle\n* Reset filters: clears every Organon filter"],
             tip = L["The first time you open the gear menu after a reload, close it and open it once more."],
-            default = L["Off"], reload = true, preview = gearPreview,
+            default = L["Off"], reload = true, preview = gearPreview, half = true,
         })
     stack:Checkbox(L["Inline Filter"],
         function() return ns.db.lfg.inlineFilter == true end,
         function(value) ns.db.lfg.inlineFilter = value; ns.LFGInlineFilter.Update() end, true, {
             desc = L["A Filter button in the toolbar beside the Activity dropdown (which gets a little shorter), and the refresh button moves in beside the gear. Its menu:\n* Groups: role available, has tank, has healer, no bosses defeated\n* Players: Tank, Healer, Damage, and the Classes to show\n* Playstyle: only groups of one playstyle"],
             tip = L["The button shows how many filters are on. Filters apply to Blizzard's own list, so nothing is listed twice."],
-            default = L["Off"], reload = true, preview = inlinePreview,
+            default = L["Off"], reload = true, preview = inlinePreview, half = true,
         })
 end, L["Interface"], "Interface\\Icons\\INV_Misc_Eye_01", L["Filters for Blizzard's Group Browser."])

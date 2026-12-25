@@ -369,9 +369,46 @@ function Widgets.Stack(parent, options)
             self.x, self.right = self.x0 + inset, self.right0 + inset
             self.y = self.y - 6
             self.empty = true
-            self:PlainHeader(text)
+            local header = self:PlainHeader(text)
+            self:Fold(header, text)
         else
             self:PlainHeader(text)
+        end
+    end
+
+    -- A section folds shut when its title is clicked: only the title stays. The page is built again with the section's
+    -- rows made on a hidden frame, so nothing below them moves and nothing is drawn. The choice is saved per page.
+    function stack:Fold(header, text)
+        local page = ns.SettingsWindow and ns.SettingsWindow.Selected and ns.SettingsWindow.Selected()
+        if not (page and ns.db) then return end
+        ns.db.collapsed = type(ns.db.collapsed) == "table" and ns.db.collapsed or {}
+        local key = page .. "/" .. text
+        local shut = ns.db.collapsed[key] == true
+        local button = CreateFrame("Button", nil, header)
+        button:SetAllPoints(header)
+        button:SetFrameLevel(header:GetFrameLevel() + 3)
+        local arrow = button:CreateTexture(nil, "OVERLAY")
+        arrow:SetSize(16, 16)
+        arrow:SetPoint("RIGHT", button, "RIGHT", -4, 2)
+        local atlas = shut and "ui-questtrackerbutton-secondary-expand" or "ui-questtrackerbutton-secondary-collapse"
+        if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) then
+            arrow:SetAtlas(atlas)
+        else
+            local glyph = button:CreateFontString(nil, "OVERLAY", ns.Fonts.Get("heading"))
+            glyph:SetPoint("RIGHT", button, "RIGHT", -6, 2)
+            glyph:SetText(shut and "+" or "-")
+            arrow:Hide()
+        end
+        button:SetScript("OnClick", function()
+            ns.db.collapsed[key] = not shut or nil
+            ns.SettingsWindow.Rebuild(page)
+        end)
+        if shut then
+            self.openParent, self.openY = self.parent, self.y
+            local hidden = CreateFrame("Frame", nil, self.parent)
+            hidden:SetAllPoints(self.parent)
+            hidden:Hide()
+            self.parent = hidden
         end
     end
 
@@ -386,6 +423,10 @@ function Widgets.Stack(parent, options)
 
     function stack:EndSection()
         self:Flush()
+        if self.openParent then
+            self.parent, self.y = self.openParent, self.openY
+            self.openParent, self.openY = nil, nil
+        end
         if not self.box then return end
         self.y = self.y - 6
         self.box:SetHeight(self.boxTop - self.y)
@@ -414,8 +455,16 @@ function Widgets.Stack(parent, options)
         if half then side = self.pendingHalf and "right" or "left" else self:Flush() end
         local plate = (look and look.RowPlate or Widgets.PlainRow)(self.parent)
         if side == "left" then
-            plate:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x, self.y)
+            -- a pair of options that belong to a feature above is set in as a pair, with the rail beside it
+            local lead = info and tonumber(info.child == true and 1 or info.child) or 0
+            plate:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x + lead * 22, self.y)
             plate:SetPoint("TOPRIGHT", self.parent, "TOP", -6, self.y)
+            if lead > 0 then
+                local rail = self.parent:CreateTexture(nil, "BORDER")
+                rail:SetColorTexture(0.55, 0.42, 0.24, 0.55)
+                rail:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x + lead * 22 - 8, self.y)
+                rail:SetSize(1, height)
+            end
         elseif side == "right" then
             plate:SetPoint("TOPLEFT", self.parent, "TOP", 6, self.y)
             plate:SetPoint("TOPRIGHT", self.parent, "TOPRIGHT", -self.right, self.y)

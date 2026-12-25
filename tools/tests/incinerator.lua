@@ -96,10 +96,12 @@ do
     cursor = 7
     portrait.scripts.OnEnter(portrait)
     assert(portrait.organonGlow and portrait.organonGlow:IsShown(), "dragging an item over the bag button lights it")
+    assert(portrait.organonGlow.oven:IsShown(), "and shows the incinerator picture over the bag's")
     local before = #popups
     portrait.scripts.OnReceiveDrag(portrait)
     assert(#popups == before + 1 and popups[#popups].which == "ORGANON_INCINERATE", "letting go asks to incinerate")
     assert(not portrait.organonGlow:IsShown(), "the light goes out after the drop")
+    assert(not portrait.organonGlow.oven:IsShown(), "the incinerator picture goes with it")
     cursor = nil
     portrait.scripts.OnEnter(portrait)
     assert(not portrait.organonGlow:IsShown(), "no light without an item on the cursor")
@@ -152,3 +154,68 @@ do
     assert(name and icon and quality, "item info")
 end
 print("PASS: incinerator")
+
+-- make room when full: a loot click first destroys a listed stack, only when the bags are full and the option is on
+do
+    cursor = nil
+    ns.db.junk.incinerator.enabled = true
+    env.Enum.LootSlotType = { Item = 1 }
+    env.GetLootSlotType = function() return 1 end
+    env.GetLootSlotLink = function() return "item:77" end
+    env.GetLootSlotInfo = function() return nil, nil, 1 end
+    env.IsModifiedClick = function() return false end
+    env.C_Item.GetItemInfoInstant = function() return 77 end
+    env.C_Item.GetItemMaxStackSizeByID = function() return 1 end
+    env.C_Container.GetContainerNumFreeSlots = function() return 0, 0 end
+    env.DeleteCursorItem = function() deleted[#deleted + 1] = cursor; cursor = nil end
+    slots[0][1] = { itemID = 9, hyperlink = "item:9" }
+    local before = #deleted
+    ns.db.junk.incinerator.list = { [9] = true }
+    ns.db.junk.incinerator.makeRoom = false
+    ns.Incinerator.MakeRoom(1)
+    assert(#deleted == before, "off: nothing destroyed")
+    ns.db.junk.incinerator.makeRoom = true
+    env.GetTime = function() return 100 end
+    ns.Incinerator.MakeRoom(1)
+    assert(#deleted == before + 1 and deleted[#deleted] == 9, "full bags: the listed stack goes")
+    slots[0][1] = { itemID = 9, hyperlink = "item:9" }
+    env.GetTime = function() return 200 end
+    env.C_Container.GetContainerNumFreeSlots = function() return 2, 0 end
+    ns.Incinerator.MakeRoom(1)
+    assert(#deleted == before + 1, "free slots: nothing destroyed")
+    env.C_Container.GetContainerNumFreeSlots = function() return 0, 0 end
+    env.FlareUI = { db = { profile = { tweaks = { deleteJunkWhenFull = true } } } }
+    ns.Incinerator.MakeRoom(1)
+    assert(#deleted == before + 1, "FlareUI's own option on: ours stands down")
+    env.FlareUI = nil
+end
+do
+    local tweaks = { deleteJunkWhenFull = true }
+    env.FlareUI = { db = { profile = { tweaks = tweaks } } }
+    ns.Incinerator.SetMakeRoom(true)
+    assert(tweaks.deleteJunkWhenFull == false and ns.db.junk.incinerator.makeRoom, "turning it on switches FlareUI's off")
+    ns.Incinerator.SetMakeRoom(false)
+    assert(tweaks.deleteJunkWhenFull == true and not ns.db.junk.incinerator.makeRoom, "turning it off restores FlareUI's")
+    tweaks.deleteJunkWhenFull = false
+    ns.Incinerator.SetMakeRoom(true); ns.Incinerator.SetMakeRoom(false)
+    assert(tweaks.deleteJunkWhenFull == false, "a FlareUI option the player had off stays off")
+    env.FlareUI = nil
+end
+do
+    -- Polestar and EUI switches
+    local ps = { ["qol.bagSpace"] = true }
+    env.Polestar = { Get = function(k) return ps[k] end, Set = function(k, v) ps[k] = v end }
+    local euiCfg, applied = { enabled = true }, 0
+    env.EllesmereUI = { _JunkItems = { Cfg = function() return euiCfg end, Apply = function() applied = applied + 1 end } }
+    local tweaks = { deleteJunkWhenFull = false }
+    env.FlareUI = { db = { profile = { tweaks = tweaks } } }
+    ns.Incinerator.SetMakeRoom(true)
+    assert(ps["qol.bagSpace"] == false and euiCfg.enabled == false and applied == 1, "on: Polestar's bag space and EUI's window go off")
+    assert(tweaks.deleteJunkWhenFull == false, "FlareUI's was off already and stays off")
+    ns.Incinerator.SetMakeRoom(false)
+    assert(ps["qol.bagSpace"] == true and euiCfg.enabled == true and applied == 2, "off: they come back")
+    assert(tweaks.deleteJunkWhenFull == false, "and FlareUI's, which was never ours to turn on, stays off")
+    env.Polestar, env.EllesmereUI, env.FlareUI = nil, nil, nil
+    ns.Incinerator.SetMakeRoom(true); ns.Incinerator.SetMakeRoom(false)
+end
+print("PASS: incinerator make room")

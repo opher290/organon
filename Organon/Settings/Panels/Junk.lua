@@ -108,6 +108,14 @@ previews.auction = P.New(function(canvas)
         { icon = "INV_Misc_Bone_ElfSkull_01", price = "45c" }, { icon = "INV_Misc_Rune_01", price = "2g 5s" } }) + 4
 end)
 
+previews.makeRoom = P.New(function(canvas)
+    plate(canvas, "tip", 4, 48)
+    canvas:Text("loot", L["Looting: Linen Cloth"], 8, 11, "heading", { 1, 1, 1 })
+    canvas:Text("state", L["Bags full"], 8, 30, "small", RED)
+    canvas:Text("chat", "|cff4fb3ffOrganon|r: " .. string.format(L["Incinerated %s to make room."], L["Frayed Cloak"]), 0, 62, "small", { 1, 1, 1 })
+    return 80
+end)
+
 previews.mark = P.New(function(canvas)
     plate(canvas, "tip", 4, 48)
     canvas:Text("name", L["Frayed Cloak"], 8, 11, "heading", { 1, 1, 1 })
@@ -205,27 +213,33 @@ end)
 -- the lists in miniature: the first rows of the chosen list, else a sample
 previews.lists = P.New(function(canvas)
     local sample = { { "INV_Misc_Cape_01", "Frayed Cloak" }, { "INV_Misc_Pelt_Wolf_01", "Torn Rat Tail" }, { "INV_Spear_01", "Crude Spear" } }
-    local y = 4
-    canvas:Fill("back", 0, y, canvas.width, 3 * 24 + 8, 0.02, 0.02, 0.02, 0.5)
+    local y, rowH = 4, 30
+    local bodyH = 3 * rowH + 4
+    canvas:Fill("back", 0, y, canvas.width, bodyH, 0.03, 0.025, 0.02, 0.75)
+    canvas:Outline("back.edge", 0, y, canvas.width, bodyH, 0.65, 0.49, 0.27, 0.8)
     for i, row in ipairs(sample) do
-        local ry = y + 4 + (i - 1) * 24
+        local ry = y + 2 + (i - 1) * rowH
+        canvas:Fill("plate" .. i, 2, ry, canvas.width - 12, rowH - 1, 0.05, 0.04, 0.03, 0.55)
+        canvas:Fill("rule" .. i, 2, ry + rowH - 1, canvas.width - 12, 1, 0.45, 0.33, 0.19, 0.35)
         local holder = canvas:Object("icon" .. i, "Frame")
-        holder:SetSize(20, 20)
-        holder:SetPoint("TOPLEFT", canvas.frame, "TOPLEFT", 12, -(ry + 2))
+        holder:SetSize(22, 22)
+        holder:SetPoint("TOPLEFT", canvas.frame, "TOPLEFT", 12, -(ry + 4))
         if not holder.built then
             holder.built = true
             holder.tex = holder:CreateTexture(nil, "ARTWORK")
             holder.tex:SetAllPoints()
-            holder.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+            holder.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         end
         holder.tex:SetTexture(ICON .. row[1])
-        canvas:Text("name" .. i, row[2], 40, ry + 6, "small", { 1, 1, 1 })
-        canvas:Text("x" .. i, "x", canvas.width - 14, ry + 5, "heading", { 0.85, 0.25, 0.25 }, "RIGHT")
+        canvas:Outline("icon" .. i .. ".edge", 11, ry + 3, 24, 24, 0.65, 0.49, 0.27, 0.9)
+        canvas:Text("name" .. i, row[2], 44, ry + 9, "small", { 1, 1, 1 })
+        canvas:Text("x" .. i, "x", canvas.width - 22, ry + 8, "heading", { 0.85, 0.25, 0.25, 0.6 }, "RIGHT")
     end
-    canvas:Fill("zone", 0, y + 3 * 24 + 16, canvas.width - 100, 24, 0.05, 0.04, 0.03, 0.9)
-    canvas:Outline("zone.edge", 0, y + 3 * 24 + 16, canvas.width - 100, 24, 0.55, 0.42, 0.22, 0.9)
-    canvas:Text("zone.text", L["Drop an item here to add it"], (canvas.width - 100) / 2, y + 3 * 24 + 22, "small", { 0.7, 0.62, 0.45 }, "CENTER")
-    return y + 3 * 24 + 48
+    local zy = y + bodyH + 8
+    canvas:Fill("zone", 0, zy, canvas.width - 100, 28, 0.05, 0.04, 0.03, 0.8)
+    canvas:Outline("zone.edge", 0, zy, canvas.width - 100, 28, 0.45, 0.33, 0.19, 0.9)
+    canvas:Text("zone.text", "+  " .. L["Drop an item here to add it"], (canvas.width - 100) / 2, zy + 8, "small", { 0.7, 0.62, 0.45 }, "CENTER")
+    return zy + 36
 end)
 
 local function on() return ns.db.junk.enabled == true end
@@ -248,14 +262,14 @@ ns.SettingsUI.AddPage(L["Bags & Looting"], function(content)
         function() return ns.db.junk.includeWhite == true end,
         function(value) ns.db.junk.includeWhite = value; ns.JunkWindow.Refresh() end, on, {
             desc = L["List every white item, not only the ones you marked. It still takes two Ctrl + Left Clicks to delete one. Green and better are never listed."],
-            default = L["Off"], needs = needsWindow, isDisabled = off, preview = previews.white, child = true,
+            default = L["Off"], needs = needsWindow, isDisabled = off, preview = previews.white, child = true, half = true,
         })
     stack:Checkbox(L["Use Auctionator prices"],
         function() return ns.db.junk.useAuctionPrice == true end,
         function(value) ns.db.junk.useAuctionPrice = value; ns.JunkWindow.Refresh() end,
         function() return on() and ns.JunkRules.HasAuctionator() end, {
             desc = L["Values each stack at Auctionator's last scanned auction price, even when it is below the vendor's, so the least valuable junk comes first. Auctionator's vendor prices are used too. Soulbound items and items never scanned keep their vendor price."],
-            default = L["Off"], needs = "Auctionator", child = true,
+            default = L["Off"], needs = "Auctionator", child = true, half = true,
             isDisabled = function() return not (on() and ns.JunkRules.HasAuctionator()) end, preview = previews.auction,
         })
     stack:Dropdown(L["Delete on one click"],
@@ -302,7 +316,7 @@ ns.SettingsUI.AddPage(L["Bags & Looting"], function(content)
     stack:Checkbox(L["Show incinerator"],
         function() return ns.Incinerator.Enabled() end,
         function(value) ns.db.junk.incinerator.enabled = value; ns.Incinerator.Update() end, true, {
-            desc = L["Destroy an item on purpose, always after a confirmation, whatever its quality:\n* Drop an item on the incinerator, or click it then click an item\n* After confirming, it offers to add the item to the `auto-incinerate list`, destroyed with one click of the incinerator"],
+            desc = L["Destroy an item on purpose, always after a confirmation, whatever its quality:\n* Drop an item on the incinerator, or click it then click an item\n* After confirming, it offers to add the item to the `auto-incinerate list`, destroyed on your next key press or click"],
             tip = L["Right-click the button or press Escape to cancel a pick."],
             default = L["Off"], preview = previews.incPlace,
         })
@@ -316,6 +330,17 @@ ns.SettingsUI.AddPage(L["Bags & Looting"], function(content)
             preview = previews.incPlace,
         })
 
+    stack:Checkbox(L["Make room when bags are full"],
+        function() return ns.db.junk.incinerator.makeRoom == true end,
+        function(value) ns.Incinerator.SetMakeRoom(value) end,
+        function() return ns.Incinerator.Enabled() end, {
+            desc = L["With your bags full, clicking an item in the loot window first destroys one stack so the click can loot it:\n* A stack on the auto-incinerate list, if you have one\n* Else your cheapest marked or grey junk, only if it is worth less than the loot\nTurning it on switches off the other addons' junk deleting that you have, and turning it off switches them back on:\n* FlareUI: Delete Junk When Full\n* Polestar: Bag space\n* EllesmereUI: Junk Items window"],
+            tip = L["Use this instead of FlareUI's Delete Junk When Full: it knows your marks and lists."],
+            default = L["Off"], needs = L["Show incinerator"], child = true,
+            isDisabled = function() return not ns.Incinerator.Enabled() end,
+            preview = previews.makeRoom,
+        })
+
     stack:Section(L["Lists"])
     local listView = ns.JunkLists.VIEWS[1].id
     local viewItems = {}
@@ -324,7 +349,7 @@ ns.SettingsUI.AddPage(L["Bags & Looting"], function(content)
         function() return listView end,
         function(value) listView = value end, {
             title = L["Lists"],
-            desc = L["Your item lists, in one place:\n* Auto-incinerate: destroyed with one click of the incinerator\n* Marked as junk: always listed in the Junk window\n* Marked to keep: never listed\n* Hidden from the window: hidden with a middle click"],
+            desc = L["Your item lists, in one place:\n* Auto-incinerate: destroyed on your next key press or click\n* Marked as junk: always listed in the Junk window\n* Marked to keep: never listed\n* Hidden from the window: hidden with a middle click"],
             tip = L["Drop an item on the box under the list to add it. Take one off with its red cross."],
             default = L["Auto-incinerate"], preview = previews.lists,
         })

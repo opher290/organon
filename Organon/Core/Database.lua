@@ -23,6 +23,10 @@ local DEFAULTS = {
         nudgeCenter = false,    -- Center H and Center V buttons
         nudgeMirror = false,    -- the Mirror button
     },
+    tooltips = {          -- Tooltips > Content: off until the player turns it on
+        waylaidCratesAll = false, -- always list every option, not only on Shift
+        waylaidCrates = false,  -- hover a Waylaid Crate: the cheapest item to fill it, from Auctionator
+    },
     junk = {              -- the Junk window: off until the player turns it on
         enabled = false,
         itemCount = 4,        -- stacks listed, 1..6 (Edit Mode: Stacks Shown)
@@ -49,12 +53,14 @@ local DEFAULTS = {
         hidden = {},          -- [itemID] = true: never listed again
         incinerator = {       -- the Junk Incinerator: off until the player turns it on
             enabled = false,
+            makeRoom = false,   -- with the bags full, a loot click destroys a listed or junk stack first
             placement = "menu", -- "menu" (bag portrait menu) or "sort" (a button beside the sort button)
             list = {},          -- [itemID] = true: destroyed the moment it reaches the bags, for every character
             menuTag = nil,      -- Blizzard's tag for the bag portrait menu, learned the first time it opens
         },
         layouts = {},         -- Edit Mode layout name -> { point, x, y }: where the window sits in each layout
     },
+    collapsed = {},     -- "Page/Section" -> true: sections the player folded shut in the settings window
     window = nil,       -- { point, relPoint, x, y } of the settings window; nil means centred
 }
 

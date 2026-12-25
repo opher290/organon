@@ -471,6 +471,18 @@ function Window.Select(name)
     Window.RefreshNav()
 end
 
+function Window.Selected() return selected end
+
+-- builds a page again (a section was folded or opened)
+function Window.Rebuild(name)
+    local page = pageFrames[name]
+    if page then
+        page.holder:Hide()
+        pageFrames[name] = nil
+    end
+    Window.Select(name)
+end
+
 function Window.Show(name)
     ensureBuilt()
     if buildError then

@@ -148,7 +148,7 @@ function Inc.RegisterPopups()
         timeout = 0, whileDead = 1, hideOnEscape = 1,
     }
     StaticPopupDialogs["ORGANON_INCINERATE_AUTO"] = {
-        text = L["Always incinerate %s?\nIt is destroyed with one click of the incinerator whenever it is in your bags. Take it off the list in the bag menu or the Junk Incinerator settings."],
+        text = L["Always incinerate %s?\nIt is destroyed on your next key press or click whenever it is in your bags. Take it off the list in the bag menu or the Junk Incinerator settings."],
         button1 = L["Add to list"],
         button2 = L["Just this once"],
         OnAccept = function(_, data) Inc.Add(data.id) end,
@@ -181,21 +181,6 @@ function Inc.Pending()
     return n
 end
 
-local notifiedAt, notifiedCount = 0, 0
--- Tells the player once in a while that listed items are in their bags and a click will destroy them.
-function Inc.Notify()
-    if not Inc.Enabled() then return end
-    local n = Inc.Pending()
-    if n == 0 then notifiedCount = 0 return end
-    local now = GetTime and GetTime() or 0
-    if n > notifiedCount or now - notifiedAt > 120 then
-        if n ~= notifiedCount or now - notifiedAt > 120 then
-            ns:Print(string.format(L["%d listed stacks are in your bags. Click the incinerator to destroy them."], n))
-        end
-    end
-    notifiedAt, notifiedCount = now, n
-end
-
 function Inc.Sweep()
     local c = cfg()
     if not c or not next(c.list) then return end
@@ -223,6 +208,179 @@ function Inc.Sweep()
                 return
             end
         end
+    end
+end
+
+-- Make room when full -------------------------------------------------------------------------------
+-- With the bags full, clicking an item in the loot window first destroys one listed stack (the auto-incinerate list
+-- first, then the cheapest marked or grey junk worth less than the loot), so the click loots into the freed slot.
+-- The game takes a delete from an addon only inside a click, so this runs in the loot button's PreClick, as
+-- FlareUI's "Delete junk when full" does. It stands down while that FlareUI option is on, so two stacks never go.
+function Inc.MakeRoomOn()
+    local c = cfg()
+    return c ~= nil and c.enabled == true and c.makeRoom == true
+end
+
+
+-- Turning "Make room when bags are full" on takes the other addons' junk deleting over: each one that is installed and
+-- on is switched off (the incinerator does the same job with the player's marks and lists), and each is switched back
+-- on if the player turns this off again. Only what this switched off is ever switched back on.
+local function flareTweaks()
+    local fui = _G.FlareUI
+    return type(fui) == "table" and fui.db and fui.db.profile and fui.db.profile.tweaks or nil
+end
+
+local function euiJunk()
+    local eui = _G.EllesmereUI
+    local api = type(eui) == "table" and eui._JunkItems
+    if type(api) == "table" and type(api.Cfg) == "function" and type(api.Apply) == "function" then return api end
+end
+
+-- id, label, is it on, switch it (true/false)
+Inc.RIVALS = {
+    { id = "flareui", label = "FlareUI: Delete Junk When Full",
+      on = function() local t = flareTweaks(); return t and t.deleteJunkWhenFull and true or false end,
+      available = function() return flareTweaks() ~= nil end,
+      set = function(v) local t = flareTweaks(); if t then t.deleteJunkWhenFull = v end end },
+    { id = "polestar", label = "Polestar: Bag space",
+      on = function() local P = _G.Polestar; return type(P) == "table" and P.Get and P.Get("qol.bagSpace") and true or false end,
+      available = function() local P = _G.Polestar; return type(P) == "table" and type(P.Get) == "function" and type(P.Set) == "function" end,
+      set = function(v) local P = _G.Polestar; if type(P) == "table" and P.Set then P.Set("qol.bagSpace", v) end end },
+    { id = "eui", label = "EllesmereUI: Junk Items window",
+      on = function() local api = euiJunk(); return api and api.Cfg().enabled == true or false end,
+      available = function() return euiJunk() ~= nil end,
+      set = function(v) local api = euiJunk(); if api then api.Cfg().enabled = v; api.Apply() end end },
+}
+
+function Inc.FlareUIDeletesJunk() return Inc.RIVALS[1].on() end
+
+-- The labels of the other addons' junk deleting that is installed and on right now.
+function Inc.RivalsOn()
+    local out = {}
+    for _, r in ipairs(Inc.RIVALS) do
+        if r.available() and r.on() then out[#out + 1] = r.label end
+    end
+    return out
+end
+
+function Inc.SetMakeRoom(value)
+    local c = cfg()
+    if not c then return end
+    c.makeRoom = value and true or false
+    c.took = c.took or {}
+    for _, r in ipairs(Inc.RIVALS) do
+        if r.available() then
+            if value then
+                if r.on() then r.set(false); c.took[r.id] = true end
+            elseif c.took[r.id] then
+                r.set(true); c.took[r.id] = nil
+            end
+        end
+    end
+    if not value and not next(c.took) then c.took = nil end
+end
+
+local function hasRoomFor(itemID)
+    local first, last = bagRange()
+    for bag = first, last do
+        local free, family = C_Container.GetContainerNumFreeSlots(bag)
+        if free and free > 0 and (not family or family == 0) then return true end
+    end
+    local maxStack = itemID and C_Item.GetItemMaxStackSizeByID and C_Item.GetItemMaxStackSizeByID(itemID) or 1
+    if (maxStack or 1) > 1 then
+        for bag = first, last do
+            for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+                local info = C_Container.GetContainerItemInfo(bag, slot)
+                if info and info.itemID == itemID and (info.stackCount or 1) < maxStack then return true end
+            end
+        end
+    end
+    return false
+end
+
+local lastRoom = { slot = nil, link = nil, time = 0 }
+
+function Inc.MakeRoom(index)
+    if not Inc.MakeRoomOn() or Inc.FlareUIDeletesJunk() then return end
+    if InCombatLockdown() or GetCursorInfo() or (IsModifiedClick and IsModifiedClick()) then return end
+    if not index or not GetLootSlotType or GetLootSlotType(index) ~= Enum.LootSlotType.Item then return end
+    local link = GetLootSlotLink(index)
+    local now = GetTime and GetTime() or 0
+    if lastRoom.slot == index and lastRoom.link == link and now - lastRoom.time < 1.5 then return end
+    local itemID = link and C_Item.GetItemInfoInstant(link)
+    if not itemID or hasRoomFor(itemID) then return end
+    -- one stack: the list first, else the cheapest junk worth less than the loot
+    local c = cfg()
+    local bag, slot, name
+    local first, last = bagRange()
+    for b = first, last do
+        for sl = 1, (C_Container.GetContainerNumSlots(b) or 0) do
+            local info = C_Container.GetContainerItemInfo(b, sl)
+            if not bag and info and not info.isLocked and c.list[info.itemID] and ns.JunkRules.GetMark(info.itemID) ~= "keep" then
+                bag, slot, name = b, sl, info.hyperlink
+            end
+        end
+    end
+    if not bag then
+        local cheapest = ns.JunkRules.Cheapest(1)[1]
+        if not cheapest then return end
+        local _, _, quantity = GetLootSlotInfo(index)
+        local sell = select(11, C_Item.GetItemInfo(itemID))
+        if type(sell) ~= "number" or cheapest.value >= sell * (tonumber(quantity) or 1) then return end
+        bag, slot, name = cheapest.bag, cheapest.slot, cheapest.link
+    end
+    C_Container.PickupContainerItem(bag, slot)
+    local id = cursorItem()
+    if id then DeleteCursorItem() end
+    if GetCursorInfo() then ClearCursor() return end
+    lastRoom.slot, lastRoom.link, lastRoom.time = index, link, now
+    ns:Print(string.format(L["Incinerated %s to make room."], name or ""))
+end
+
+local roomHooked = setmetatable({}, { __mode = "k" })
+local function roomClick(button)
+    local element = button:GetParent()
+    Inc.MakeRoom(element and element.GetSlotIndex and element:GetSlotIndex())
+end
+local function roomAcquired(a, b)
+    local frame = (type(b) == "table" and b.Item) and b or a
+    local item = type(frame) == "table" and frame.Item
+    if not item or roomHooked[item] then return end
+    roomHooked[item] = true
+    item:HookScript("PreClick", roomClick)
+end
+
+-- Listed items in the bags go on the player's next key press or click: that is a real input, which the game lets
+-- destroy an item (an event or a timer is not).
+local function startClickSweep()
+    local function onInput()
+        if Inc.Enabled() and Inc.Pending() > 0 then
+            Inc.Sweep()
+            if Inc.ArmKeys then Inc.ArmKeys() end
+        end
+    end
+    if _G.WorldFrame and _G.WorldFrame.HookScript then _G.WorldFrame:HookScript("OnMouseDown", onInput) end
+    -- A frame that sees key presses and lets them go on to the game, only while a listed item waits in the bags and
+    -- never in a fight (letting keys through is refused to addons in combat, and the frame would swallow them).
+    local keys = CreateFrame("Frame", "Organon_IncineratorKeys", UIParent)
+    keys:SetScript("OnKeyDown", onInput)
+    function Inc.ArmKeys()
+        if not keys.EnableKeyboard then return end
+        local want = Inc.Enabled() and not InCombatLockdown() and Inc.Pending() > 0
+        if want then
+            if keys.SetPropagateKeyboardInput then keys:SetPropagateKeyboardInput(true) end
+            keys:EnableKeyboard(true)
+        else
+            keys:EnableKeyboard(false)
+        end
+    end
+    ns:RegisterEvent("BAG_UPDATE_DELAYED", Inc.ArmKeys)
+    ns:RegisterEvent("PLAYER_REGEN_ENABLED", Inc.ArmKeys)
+    ns:RegisterEvent("PLAYER_REGEN_DISABLED", function() if keys.EnableKeyboard then keys:EnableKeyboard(false) end end)
+    ns:RegisterEvent("GLOBAL_MOUSE_DOWN", onInput)
+    local box = _G.LootFrame and _G.LootFrame.ScrollBox
+    if box and ScrollUtil and ScrollUtil.AddAcquiredFrameCallback then
+        ScrollUtil.AddAcquiredFrameCallback(box, roomAcquired, Inc, true)
     end
 end
 
@@ -424,6 +582,19 @@ local function innerGlow(portrait)
         glow:AddMaskTexture(mask)
     end
     glow:Hide()
+    -- the incinerator's own picture over the bag's, round, while it is lit
+    local oven = holder:CreateTexture(nil, "OVERLAY", nil, 6)
+    oven:SetTexture(ICON)
+    oven:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    oven:SetPoint("CENTER")
+    local ovenMask = holder.CreateMaskTexture and holder:CreateMaskTexture()
+    if type(ovenMask) == "table" then
+        ovenMask:SetAtlas("CircleMaskScalable")
+        ovenMask:SetAllPoints(oven)
+        oven:AddMaskTexture(ovenMask)
+    end
+    oven:Hide()
+    glow.oven = oven
     portrait.organonGlow = glow
     return glow
 end
@@ -437,8 +608,10 @@ local function lightPortrait(portrait, on)
         if h < 8 then h = w end
         local k = 0.8
         glow:SetSize(w * k, h * k)
+        glow.oven:SetSize(w * 0.7, h * 0.7)
     end
     glow:SetShown(on and true or false)
+    glow.oven:SetShown(on and true or false)
 end
 
 local function closeMenus()
@@ -539,14 +712,39 @@ function Inc.Start()
         -- the bag button stays lit only while an item is carried over it
         if not cursorItem() then
             for _, frame in ipairs(bagFrames and bagFrames() or {}) do
-                if frame.PortraitButton and frame.PortraitButton.organonGlow then frame.PortraitButton.organonGlow:Hide() end
+                if frame.PortraitButton and frame.PortraitButton.organonGlow then frame.PortraitButton.organonGlow:Hide(); frame.PortraitButton.organonGlow.oven:Hide() end
             end
         end
     end)
-    -- the game only lets a click destroy an item, so listed items are never deleted from an event: the player is
-    -- told they are waiting, and the incinerator button (or the bag menu entry) destroys one stack per click
-    ns:RegisterEvent("BAG_UPDATE_DELAYED", function() Inc.Notify() end)
-    ns:RegisterEvent("PLAYER_REGEN_ENABLED", function() Inc.Notify() end)
+    startClickSweep()
+    -- While an item is carried the bag button is watched every few frames: its own enter/leave scripts are not
+    -- relied on, and the button is found afresh each time (the bag frames may be built after login).
+    local watcher = CreateFrame("Frame")
+    local lit = {}
+    local function watch(elapsed)
+        watcher.t = (watcher.t or 0) + (tonumber(elapsed) or 0)
+        if watcher.t < 0.05 then return end
+        watcher.t = 0
+        local carrying = portraitMode() and cursorItem()
+        for _, frame in ipairs(bagFrames()) do
+            local portrait = frame.PortraitButton
+            if portrait then
+                Inc.HookPortrait(portrait)
+                local over = carrying and frame:IsShown() and portrait.IsMouseOver and portrait:IsMouseOver() or false
+                if over ~= (lit[portrait] or false) then
+                    lit[portrait] = over
+                    lightPortrait(portrait, over)
+                end
+            end
+        end
+    end
+    ns:RegisterEvent("CURSOR_CHANGED", function()
+        if portraitMode() and cursorItem() then watcher:SetScript("OnUpdate", watch)
+        else
+            watcher:SetScript("OnUpdate", nil)
+            for portrait in pairs(lit) do lit[portrait] = nil; lightPortrait(portrait, false) end
+        end
+    end)
     local fui = _G.FlareUI
     local filter = type(fui) == "table" and fui.Bags and fui.Bags.Filter
     if filter and filter.Place and hooksecurefunc then hooksecurefunc(filter, "Place", function() Inc.Place() end) end

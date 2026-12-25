@@ -43,6 +43,7 @@ Modules\LFG\Filters.lua
 Modules\LFG\GearMenu.lua
 Modules\LFG\InlineFilter.lua
 Modules\Positioning\Nudge.lua
+Modules\Tooltips\Crates.lua
 Modules\Junk\Rules.lua
 Modules\Junk\Window.lua
 Modules\Junk\MarkButton.lua
@@ -50,5 +51,6 @@ Modules\Junk\Incinerator.lua
 Modules\Junk\Lists.lua
 Settings\Panels\Junk.lua
 Settings\Panels\Convenience.lua
+Settings\Panels\Tooltips.lua
 Settings\Panels\LookingForGroup.lua
 Core\Boot.lua
