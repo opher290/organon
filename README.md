@@ -77,7 +77,11 @@ addons. its own saved variables, and its own settings.
 
 ## install
 
-copy the `Organon` folder into your wow forever `Interface\AddOns\` folder, then `/reload`.
+copy the `Organon` folder into your wow forever `Interface\AddOns\` folder (the `_forever_` one), then `/reload`
+in game. `/organon` opens the settings.
+
+it stands alone. two optional pairings: flareui, for the matching look and its edit mode frames, and auctionator,
+for junk and waylaid crate prices.
 
 ## license
 
