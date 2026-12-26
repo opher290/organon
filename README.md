@@ -50,9 +50,9 @@ filters for the stock group browser. no second list, no new art. the browser sta
 
 ### bags & looting
 
-three separate things that sit close together: make room, the incinerator, and the lists that tie them together.
+three separate things that sit close together: the make room overlay, the incinerator, and the lists that tie them together.
 
-**make room** is for a full bag, so you needn't sift through it. a small window lists your cheapest junk (marked
+**the make room overlay** is for a full bag, so you needn't sift through it. a small window lists your cheapest junk (marked
 or grey). with the bags full, a loot click first destroys the cheapest of it, only if it is worth less than the
 loot. one switch turns on both the window and the loot click. scale, icon size, spacing, growth, fading and the
 rest are in edit mode, in the window's own settings.
@@ -68,7 +68,7 @@ rest are in edit mode, in the window's own settings.
 **the incinerator** is for the items you don't think are worth carrying at all, not even to a vendor. you list
 them, and it destroys them, always after a confirmation. it lives in the bag's portrait menu, or beside the sort
 button. the game won't let an addon delete on its own, so listed items go on your next click. it works without
-make room. both are off until you turn them on.
+the make room overlay. both are off until you turn them on.
 
 **lists** is where you say what each item is: auto-incinerate, marked as junk, marked to keep, hidden from the
 window. marking is a key click on an item in your bags, loot or a chat link: once for junk, twice to keep, a third
