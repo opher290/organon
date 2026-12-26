@@ -42,18 +42,18 @@ end)
 ns.SettingsUI.AddPage(L["Tooltips"], function(content)
     local stack = ns.Widgets.Stack(content, { x = 8, y = -8 })
     stack:Section(L["Content"])
-    stack:Checkbox(L["Waylaid Crates"],
+    stack:Checkbox(L["Waylaid Crate Prices"],
         function() return ns.WaylaidCrates.IsEnabled() end,
         function(value) ns.db.tooltips.waylaidCrates = value end, true, {
-            desc = L["Items tooltips: hover a Waylaid Crate and a Favor line shows what the cheapest way to fill it costs, priced from Auctionator's last scan. Needs Auctionator."],
+            desc = L["Adds a Favor line to a Waylaid Crate's tooltip: the cheapest item that fills it, priced from Auctionator's last scan. Needs Auctionator."],
                         default = L["Off"], needs = "Auctionator", preview = cratePreview, previewHeight = 68,
         })
-    stack:Checkbox(L["Show All Options"],
+    stack:Checkbox(L["Hold Shift to show more details"],
         function() return ns.db.tooltips.waylaidCratesAll == true end,
         function(value) ns.db.tooltips.waylaidCratesAll = value end,
         function() return ns.WaylaidCrates.IsEnabled() end, {
-            desc = L["Hold Shift over a crate to list every item it takes, cheapest first, under the Favor line. Off: only the Favor line shows."],
-            default = L["Off"], child = true, needs = L["Waylaid Crates"], preview = allPreview, previewHeight = 88,
+            desc = L["Holding Shift over a crate also lists every item it takes, cheapest first, under the Favor line. Off: the Favor line alone shows."],
+            default = L["Off"], child = true, needs = L["Waylaid Crate Prices"], preview = allPreview, previewHeight = 88,
             isDisabled = function() return not ns.WaylaidCrates.IsEnabled() end,
         })
     if not ns.WaylaidCrates.HasAuctionator() then

@@ -8,6 +8,7 @@ local commands = {}
 ns.commands = commands   -- features add subcommands here: ns.commands.name = function(rest) end
 
 function commands.config() ns.SettingsWindow.Toggle() end
+function commands.about() ns.About.Show() end
 commands.settings = commands.config   -- the same window, by the name people type
 function commands.version() ns:Print(L["Version"], ns.version) end
 function commands.junk(rest)
@@ -83,7 +84,7 @@ function commands.incinerator(rest)
     dump("sort", _G.BagItemAutoSortButton)
     dump("incinerator", ns.Incinerator and ns.Incinerator.Get and ns.Incinerator.Get())
 end
-function commands.help() ns:Print(L["Commands: /organon [config | version | lfg | junk]"]) end
+function commands.help() ns:Print(L["Commands: /organon [config | about | version | lfg | junk]"]) end
 
 SlashCmdList["ORGANON"] = function(input)
     local command, rest = string.match(input or "", "^(%S*)%s*(.-)%s*$")

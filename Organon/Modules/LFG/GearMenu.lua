@@ -140,17 +140,23 @@ local function learnCategories()
     local scroll = frame and frame.ScrollBox
     local provider = scroll and scroll.GetDataProvider and scroll:GetDataProvider()
     if not (provider and provider.Enumerate) then return end
+    local learned = 0
     local ok, err = pcall(function()
         for _, node in provider:Enumerate(nil, nil, false) do
             local data = type(node) == "table" and (node.GetData and node:GetData() or node.data or node)
-            if type(data) == "table" and data.resultID and data.category then categoryOf[data.resultID] = data.category end
+            if type(data) == "table" and data.resultID and data.category then
+                if categoryOf[data.resultID] ~= data.category then learned = learned + 1 end
+                categoryOf[data.resultID] = data.category
+            end
         end
     end)
     GearMenu.learnError = (not ok) and tostring(err) or nil
     if not ok then geterrorhandler()(err) end
+    -- Rebuild only when something new was learned. Rows the filters already hid never reach the list, so
+    -- they can't be learned; without this check they asked for a rebuild every time, forever.
     if needsLearn then
         needsLearn = false
-        C_Timer.After(0, GearMenu.Refresh)
+        if learned > 0 then C_Timer.After(0, GearMenu.Refresh) end
     end
 end
 
@@ -465,4 +471,27 @@ function ns.commands.filters()
         "learn calls:", tostring(GearMenu.learnCalls or 0), "learn error:", tostring(GearMenu.learnError))
     ns:Print("learned groups:", counts[2], "players:", counts[1], "other:", counts.other, "| active group:", F.GroupCount(), "player:", F.PlayerCount(), "playstyle:", tostring(F.GetPlaystyle()))
     ns:Print("sort calls:", tostring(GearMenu.sortCalls or 0), "last kept/total:", tostring(GearMenu.lastKept), "/", tostring(GearMenu.lastTotal))
+end
+
+-- /organon listing: what the Create Listing tab has for its Playstyle dropdown (for the "remember my choice" feature).
+function ns.commands.listing()
+    local frame = _G.LFGListingFrame
+    if not frame then ns:Print("LFGListingFrame is missing.") return end
+    local names = {}
+    for key, value in pairs(frame) do
+        local k = tostring(key)
+        if type(value) == "function" and (k:lower():find("playstyle") or k:lower():find("style")) then names[#names + 1] = "fn " .. k
+        elseif type(value) == "table" and value.GetObjectType then names[#names + 1] = k .. "=" .. value:GetObjectType() .. (value.GetName and value:GetName() and (" " .. value:GetName()) or "")
+        elseif k:lower():find("playstyle") or k:lower():find("style") then names[#names + 1] = k .. "=" .. tostring(value) end
+    end
+    table.sort(names)
+    ns:Print("LFGListingFrame fields (" .. #names .. "):")
+    for _, line in ipairs(names) do ns:Print("  " .. line) end
+    local mixin = frame.GetObjectType and getmetatable(frame)
+    for _, name in ipairs({ "GetPlaystyle", "SetPlaystyle", "UpdatePlaystyle", "GetGeneralPlaystyle", "SetGeneralPlaystyle" }) do
+        if type(frame[name]) == "function" then ns:Print("method:", name) end
+    end
+    for _, g in ipairs({ "LFGListingFrameActivityDropdown", "LFGListingFramePlaystyleDropdown", "LFGListingFrameGeneralPlaystyleDropdown" }) do
+        if _G[g] then ns:Print("global:", g) end
+    end
 end

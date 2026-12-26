@@ -2,7 +2,7 @@
 -- section gets a brown header of its own; sections keep the order their first page registered.
 local Helpers = dofile("tools/tests/helpers.lua")
 
-local env, ns = Helpers.load("Organon", { stopAfter = "Settings/Panels/About.lua" })
+local env, ns = Helpers.load("Organon", { stopAfter = "Settings/Panels/Appearance.lua" })
 local built = {}
 ns.SettingsUI.AddPage("Zeta", function() built.zeta = true end, "Extensions")
 ns.SettingsUI.AddPage("Alpha", function() built.alpha = true end)
@@ -11,8 +11,8 @@ ns.Database:Initialize()
 
 ns.SettingsWindow.Show()
 local pages = ns.SettingsUI.GetPages()
-assert(#pages == 4, "About plus three pages registered")
-assert(pages[1].name == "About" and pages[1].section == nil, "About sits under the default header")
+assert(#pages == 4, "Appearance plus three pages registered")
+assert(pages[1].name == "Appearance" and pages[1].section == nil, "Appearance sits under the default header")
 
 local texts = Helpers.texts(ns.SettingsWindow.GetFrame())
 local function indexOf(value)
@@ -22,7 +22,7 @@ local function indexOf(value)
 end
 assert(indexOf("Organon") and indexOf("Extensions"), "both brown headers are drawn")
 assert(indexOf("Organon") < indexOf("Extensions"), "the default header comes first")
-assert(indexOf("About") < indexOf("Extensions") and indexOf("Alpha") < indexOf("Extensions"),
+assert(indexOf("Appearance") < indexOf("Extensions") and indexOf("Alpha") < indexOf("Extensions"),
     "default pages sit under their header, before the Extensions header")
 assert(indexOf("Zeta") < indexOf("Beta"), "pages keep their registration order")
 

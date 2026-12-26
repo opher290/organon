@@ -300,6 +300,17 @@ function flareui.CreateFrame(name)
     logo:SetSize(50, 50)
     logo:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -8)
     pageIcon(logo, HUB_ICON, nil, 50)
+    -- the logo opens the About card
+    logo:EnableMouse(true)
+    logo:SetScript("OnMouseUp", function() if ns.About then ns.About.Toggle() end end)
+    logo:SetScript("OnEnter", function(self)
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:SetText(L["About Organon"])
+            GameTooltip:Show()
+        end
+    end)
+    logo:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     frame.title = frame:CreateFontString(nil, "ARTWORK", ns.Fonts.Get("pageTitle"))
     frame.title:SetPoint("LEFT", logo, "RIGHT", 10, 1)
     frame.title:SetText(L["Organon"])

@@ -2,8 +2,7 @@
 -- Looting page uses this; the bag menu only links there).
 --   auto    destroyed the moment they reach the bags (Incinerator)
 --   junk    marked as junk: always listed in the Junk window
---   keep    marked to keep: never listed
---   hidden  hidden from the Junk window with a middle click
+--   keep    marked to keep: never listed, never destroyed (a middle click in the window adds to it too)
 local _, ns = ...
 local L = ns.L
 
@@ -14,7 +13,6 @@ Lists.VIEWS = {
     { id = "auto", label = L["Auto-incinerate"] },
     { id = "junk", label = L["Marked as junk"] },
     { id = "keep", label = L["Marked to keep"] },
-    { id = "hidden", label = L["Hidden from the window"] },
 }
 
 local function settings() return ns.db and ns.db.junk end
@@ -41,9 +39,8 @@ function Lists.Ids(view)
     if view == "auto" then
         for id in pairs(s.incinerator.list) do ids[#ids + 1] = id end
     elseif view == "junk" or view == "keep" then
+        ns.JunkRules.Migrate()
         for id, mark in pairs(s.marks) do if mark == view then ids[#ids + 1] = id end end
-    elseif view == "hidden" then
-        for id in pairs(s.hidden) do ids[#ids + 1] = id end
     end
     table.sort(ids, function(a, b)
         local x, y = Lists.Name(a), Lists.Name(b)
@@ -61,7 +58,7 @@ function Lists.Remove(view, id)
     if view == "auto" then ns.Incinerator.Remove(id)
     elseif view == "junk" or view == "keep" then
         if s.marks[id] == view then ns.JunkRules.SetMark(id, nil) end
-    elseif view == "hidden" then s.hidden[id] = nil end
+    end
     if ns.JunkWindow then ns.JunkWindow.Refresh() end
 end
 
@@ -74,11 +71,52 @@ function Lists.Add(view, id, link)
         return true
     elseif view == "junk" or view == "keep" then
         ns.JunkRules.SetMark(id, view)
-    elseif view == "hidden" then
-        ns.JunkRules.Hide(id)
     end
     if ns.JunkWindow then ns.JunkWindow.Refresh() end
     return true
+end
+
+function Lists.Label(view)
+    for _, v in ipairs(Lists.VIEWS) do if v.id == view then return v.label end end
+    return tostring(view)
+end
+
+-- Is the item on this list?
+function Lists.Has(view, id)
+    local s = settings()
+    if not s then return false end
+    if view == "auto" then return s.incinerator.list[id] ~= nil end
+    return s.marks[id] == view
+end
+
+-- The key click and the coin button: put the item on the list, or take it off if it is already there.
+-- Returns "added", "removed", or "asked" (the auto-incinerate list asks before it takes an item).
+function Lists.Toggle(view, id, link)
+    if type(id) ~= "number" then return nil end
+    if Lists.Has(view, id) then
+        Lists.Remove(view, id)
+        return "removed"
+    end
+    local ok = Lists.Add(view, id, link)
+    if not ok then return nil end
+    return view == "auto" and "asked" or "added"
+end
+
+-- Which list the key click and the coin button work on (Lists section of the settings page).
+function Lists.ClickList()
+    local s = settings()
+    local view = s and s.markList
+    for _, v in ipairs(Lists.VIEWS) do if v.id == view then return view end end
+    return "junk"
+end
+
+function Lists.Click(id, link)
+    local view = Lists.ClickList()
+    local name = link or Lists.Name(id)
+    local result = Lists.Toggle(view, id, link)
+    if result == "added" then ns:Print(string.format(L["Added %s to %s."], name, Lists.Label(view)))
+    elseif result == "removed" then ns:Print(string.format(L["Removed %s from %s."], name, Lists.Label(view))) end
+    return result
 end
 
 function Lists.Clear(view)

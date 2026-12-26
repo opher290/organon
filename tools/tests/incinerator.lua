@@ -139,8 +139,17 @@ do
     ns.db.junk.incinerator.list[40] = true
     ns.JunkRules.SetMark(41, "junk")
     ns.JunkRules.SetMark(42, "keep")
-    ns.db.junk.hidden[43] = true
-    assert(#Lists.Ids("auto") >= 1 and Lists.Ids("junk")[1] == 41 and Lists.Ids("keep")[1] == 42 and Lists.Ids("hidden")[1] == 43, "each list reads its own items")
+    ns.db.junk.hidden[43] = true   -- hidden by an older version: moves onto the keeper list
+    assert(#Lists.Ids("auto") >= 1 and Lists.Ids("junk")[1] == 41 and Lists.Ids("keep")[1] == 42 and Lists.Ids("keep")[2] == 43 and #Lists.VIEWS == 3, "each list reads its own items, and old hidden items are kept items")
+    -- the key click and the coin button work on the chosen list, and a second click takes the item off again
+    ns.db.junk.markList = "keep"
+    assert(Lists.ClickList() == "keep" and Lists.Click(50, "item:50") == "added" and Lists.Has("keep", 50), "click adds to the chosen list")
+    assert(Lists.Click(50, "item:50") == "removed" and not Lists.Has("keep", 50), "click again takes it off")
+    ns.db.junk.markList = "junk"
+    assert(Lists.Click(51, "item:51") == "added" and ns.JunkRules.GetMark(51) == "junk", "junk list marks as junk")
+    Lists.Remove("junk", 51)
+    ns.db.junk.markList = "bogus"
+    assert(Lists.ClickList() == "junk", "an unknown list falls back to junk")
     Lists.Remove("junk", 41)
     assert(#Lists.Ids("junk") == 0, "remove takes an item off")
     Lists.Add("keep", 44)
@@ -155,7 +164,7 @@ do
 end
 print("PASS: incinerator")
 
--- make room when full: a loot click first destroys a listed stack, only when the bags are full and the option is on
+-- make room when full: a loot click destroys your cheapest junk (never the incinerator list), only when the bags are full and the option is on
 do
     cursor = nil
     ns.db.junk.incinerator.enabled = true
@@ -176,8 +185,16 @@ do
     assert(#deleted == before, "off: nothing destroyed")
     ns.db.junk.incinerator.makeRoom = true
     env.GetTime = function() return 100 end
+    local realCheapest = ns.JunkRules.Cheapest
+    ns.JunkRules.Cheapest = function() return {} end
     ns.Incinerator.MakeRoom(1)
-    assert(#deleted == before + 1 and deleted[#deleted] == 9, "full bags: the listed stack goes")
+    assert(#deleted == before, "full bags, no junk: the listed stack is left alone")
+    env.GetTime = function() return 150 end
+    env.C_Item.GetItemInfo = function() return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, 1000 end
+    ns.JunkRules.Cheapest = function() return { { bag = 0, slot = 1, value = 5, link = "item:9" } } end
+    ns.Incinerator.MakeRoom(1)
+    assert(#deleted == before + 1 and deleted[#deleted] == 9, "full bags: the cheapest junk goes")
+    ns.JunkRules.Cheapest = realCheapest
     slots[0][1] = { itemID = 9, hyperlink = "item:9" }
     env.GetTime = function() return 200 end
     env.C_Container.GetContainerNumFreeSlots = function() return 2, 0 end
@@ -219,3 +236,14 @@ do
     ns.Incinerator.SetMakeRoom(true); ns.Incinerator.SetMakeRoom(false)
 end
 print("PASS: incinerator make room")
+
+-- the diagnostic runs with nothing on the cursor (it once failed on tostring of no value)
+do
+    local cursorWas = cursor
+    cursor = nil
+    assert(ns.commands and ns.commands.bagbutton, "the bag button diagnostic is registered")
+    env.C_Timer = env.C_Timer or { After = function() end }
+    ns.commands.bagbutton("")
+    cursor = cursorWas
+end
+print("PASS: incinerator diagnostic")

@@ -91,6 +91,7 @@ helper. an option, turned on in quality of life > convenience.
 ## commands
 
 - `/organon` opens the settings.
+- `/organon about` opens the about card.
 - `/organon version` prints the version.
 - `/organon junk reset` puts the junk window back where it started.
 - `/organon help` lists them.

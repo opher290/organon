@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Organon
-## Notes: Settings hub and shared interface framework for WoW: Forever, built to sit beside Blizzard's own UI.
+## Notes: A quiet set of corrections to the interface, built from Blizzard's own atlas. An instrument of intuition.
 ## Author: Christopher
 ## Version: 0.1.0
 ## OptionalDeps: FlareUI

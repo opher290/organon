@@ -35,12 +35,9 @@ end
 local function markCursorItem()
     local kind, id = GetCursorInfo()
     if kind ~= "item" or type(id) ~= "number" then return end
-    local mark = "junk"
-    if ns.JunkRules.GetMark(id) == "junk" then mark = nil end
-    ns.JunkRules.SetMark(id, mark)
+    local name = select(2, C_Item.GetItemInfo(id))
     ClearCursor()
-    local name = select(2, C_Item.GetItemInfo(id)) or ("item:" .. id)
-    ns:Print(string.format(mark and L["%s marked as junk."] or L["%s mark cleared."], name))
+    ns.JunkLists.Click(id, name)
     ns.JunkWindow.Refresh()
 end
 

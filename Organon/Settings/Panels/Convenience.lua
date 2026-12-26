@@ -75,7 +75,7 @@ ns.SettingsUI.AddPage(L["Quality of Life"], function(content)
     local function nudgeOn() return ns.Positioning.OthersEnabled() end
     stack:Checkbox(L["Edit Mode Nudge"], nudgeOn,
         function(value) ns.db.convenience.editModeNudge = value end, true, {
-            desc = L["Adds positioning controls to the frame you select in Edit Mode, on Blizzard's and FlareUI's frames:\n* X and Y in pixels from the middle of the screen: 0, 0 is the exact centre\n* Arrow keys move the frame 1 pixel, Shift 10\n* Undo, once the frame has moved\nThe options below add distance badges, Center H and Center V, and Mirror. Organon's own frames always have the controls."],
+            desc = L["Adds positioning controls to the frame you select in Edit Mode, on Blizzard's and FlareUI's frames:\n* X and Y in pixels from the middle of the screen: 0, 0 is the exact centre\n* Arrow keys move the frame 1 pixel, Shift 10\n* Undo, once the frame has moved\nThe options below add gap numbers, centering buttons and a Mirror button. Organon's own frames always have the controls."],
             tip = L["Open Edit Mode and select a frame: the bar appears under it."],
             default = L["Off"], preview = nudgePreview, previewHeight = 74,
         })
@@ -87,13 +87,13 @@ ns.SettingsUI.AddPage(L["Quality of Life"], function(content)
                 child = true, needs = L["Edit Mode Nudge"], isDisabled = function() return not nudgeOn() end,
             })
     end
-    option("nudgeDistance", L["Distance Between"],
-        L["Shows a small number at each edge of the selected frame: the free space in pixels to the next frame or the edge of the screen."],
+    option("nudgeDistance", L["Show gaps between frames"],
+        L["Shows a small number on each side of the selected frame: the free space in pixels to the next frame or the edge of the screen."],
         distancePreview, 120)
-    option("nudgeCenter", L["Center H and Center V"],
-        L["Adds a Center H button above the X box and a Center V button above the Y box. Each puts the frame on the middle of the screen along that axis."],
+    option("nudgeCenter", L["Centering buttons"],
+        L["Adds Center H and Center V buttons to the bar. Each puts the frame on the middle of the screen along that axis."],
         centerPreview, 46)
-    option("nudgeMirror", L["Mirror Helper"],
-        L["Adds a Mirror button. Press it, then click another frame: the selected frame jumps to the mirror image of that one, on the other side of the purple line."],
+    option("nudgeMirror", L["Mirror button"],
+        L["Adds a Mirror button. Press it, then click another frame: the selected frame moves to the mirror image of that one, on the other side of the centre line of the screen."],
         mirrorPreview, 46)
 end, L["Interface"], "Interface\\Icons\\INV_Misc_Gear_01", L["Small helpers for everyday use."])

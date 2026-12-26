@@ -1,5 +1,6 @@
 -- Organon: settings page building blocks, made from Blizzard's own scroll bar and fonts.
 local _, ns = ...
+local L = ns.L
 
 local Widgets = {}
 ns.Widgets = Widgets
@@ -307,6 +308,56 @@ local function watch(target, info, row)
     end)
 end
 
+-- The search index: every option row adds its words as its page is built (Window.BuildAll builds them all) ---
+Widgets.index = {}
+function Widgets.IndexForget(page)
+    for i = #Widgets.index, 1, -1 do
+        if Widgets.index[i].page == page then table.remove(Widgets.index, i) end
+    end
+end
+
+-- A section's Reset puts back what rows can name as their default: an On/Off row says "Off" or "On" in its info,
+-- a dropdown names the choice, and any row may give defaultValue itself.
+local function defaultOf(info, items)
+    if not info then return nil end
+    if info.defaultValue ~= nil then return info.defaultValue end
+    if info.default == L["Off"] then return false end
+    if info.default == L["On"] then return true end
+    if items and info.default then
+        for _, item in ipairs(items) do
+            if item.label == info.default then return item.id end
+        end
+    end
+    return nil
+end
+
+local function resetSection(rows)
+    for _, row in ipairs(rows) do
+        local want = row.default
+        if want ~= nil then
+            local now = row.get()
+            if type(want) == "boolean" then now = now and true or false end
+            if now ~= want then row.set(want) end
+        end
+    end
+end
+
+Widgets.ResetRows = resetSection
+
+if _G.StaticPopupDialogs then
+    StaticPopupDialogs["ORGANON_RESET_SECTION"] = {
+        text = L["Reset the %s options to their defaults?"],
+        button1 = L["Reset"],
+        button2 = CANCEL or "Cancel",
+        OnAccept = function(_, data)
+            if not data then return end
+            resetSection(data.rows)
+            if ns.SettingsWindow and ns.SettingsWindow.Rebuild then ns.SettingsWindow.Rebuild(data.page) end
+        end,
+        timeout = 0, whileDead = 1, hideOnEscape = 1,
+    }
+end
+
 -- Stack ------------------------------------------------------------------------------
 -- Lays a page out top to bottom, in sections (a titled box in the FlareUI look, a titled block in the Blizzard
 -- look). Every option row can carry info = { title, desc, tip, preview } for the Info Panel.
@@ -370,9 +421,14 @@ function Widgets.Stack(parent, options)
             self.y = self.y - 6
             self.empty = true
             local header = self:PlainHeader(text)
+            self.sectionName, self.sectionRows = text, {}
             self:Fold(header, text)
+            self:ResetButton(header, text)
         else
-            self:PlainHeader(text)
+            local header = self:PlainHeader(text)
+            self.sectionName, self.sectionRows = text, {}
+            self:Fold(header, text)
+            self:ResetButton(header, text)
         end
     end
 
@@ -412,6 +468,29 @@ function Widgets.Stack(parent, options)
         end
     end
 
+    function stack:ResetButton(header, text)
+        local page = ns.SettingsWindow and ns.SettingsWindow.Selected and ns.SettingsWindow.Selected()
+        if not (page and _G.StaticPopup_Show) then return end
+        local rows = self.sectionRows
+        local button = Widgets.Button(header, L["Reset"], 54, 18)
+        button:SetPoint("RIGHT", header, "RIGHT", -30, 2)
+        button:SetFrameLevel(header:GetFrameLevel() + 6)
+        button:Hide()
+        button:SetScript("OnClick", function()
+            StaticPopup_Show("ORGANON_RESET_SECTION", text, nil, { rows = rows, page = page })
+        end)
+        self.resetButton = button
+    end
+
+    -- remembers a row for the section's Reset
+    function stack:Track(get, set, info, items)
+        if not self.sectionRows then return end
+        local want = defaultOf(info, items)
+        if want ~= nil then
+            self.sectionRows[#self.sectionRows + 1] = { get = get, set = set, default = want }
+        end
+    end
+
     -- a half-width row waits for its partner on the right: the next row, if it is half too, shares its line
     function stack:Flush()
         if self.pendingHalf then
@@ -423,6 +502,10 @@ function Widgets.Stack(parent, options)
 
     function stack:EndSection()
         self:Flush()
+        if self.resetButton then
+            if #self.sectionRows > 0 then self.resetButton:Show() end
+            self.resetButton, self.sectionRows = nil, nil
+        end
         if self.openParent then
             self.parent, self.y = self.openParent, self.openY
             self.openParent, self.openY = nil, nil
@@ -450,13 +533,19 @@ function Widgets.Stack(parent, options)
         local look = theme()
         local fonts = look and look.rowFonts or { label = "heading", value = "body" }
         local height = look and look.stackRowHeight or self.rowHeight
+        if info and ns.SettingsWindow and ns.SettingsWindow.Selected then
+            Widgets.index[#Widgets.index + 1] = {
+                page = ns.SettingsWindow.Selected(), section = self.sectionName, title = text,
+                desc = info.desc, tags = info.tags,
+            }
+        end
         local half = info and info.half and true or false
         local side = "full"
         if half then side = self.pendingHalf and "right" or "left" else self:Flush() end
         local plate = (look and look.RowPlate or Widgets.PlainRow)(self.parent)
         if side == "left" then
             -- a pair of options that belong to a feature above is set in as a pair, with the rail beside it
-            local lead = info and tonumber(info.child == true and 1 or info.child) or 0
+            local lead = 0
             plate:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x + lead * 22, self.y)
             plate:SetPoint("TOPRIGHT", self.parent, "TOP", -6, self.y)
             if lead > 0 then
@@ -471,8 +560,8 @@ function Widgets.Stack(parent, options)
         else
             -- an option that belongs to the feature row above it (info.child = 1, or 2 when it belongs to another
             -- option) is set in from the left, with a thin bronze rail beside it
-            local depth = info and tonumber(info.child == true and 1 or info.child) or 0
-            local indent = depth * 22
+            local depth = 0      -- dependent rows sit flush and grey out, as in FlareUI (info.child is kept, with no effect)
+            local indent = 0
             plate:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x + indent, self.y)
             plate:SetPoint("TOPRIGHT", self.parent, "TOPRIGHT", -self.right, self.y)
             if depth > 0 then
@@ -565,6 +654,7 @@ function Widgets.Stack(parent, options)
     function stack:Checkbox(text, get, set, enabled, info)
         local label, height, plate, _, row = beginRow(self, text, info)
         local check = Widgets.Checkbox(self.parent, get, reloadAfter(set, info), enabled)
+        self:Track(get, reloadAfter(set, info), info)
         place(self, check, plate, row, label, enabled)
         -- a click anywhere on the row flips it, as in /fui
         plate:SetScript("OnMouseUp", function(_, button)
@@ -577,6 +667,7 @@ function Widgets.Stack(parent, options)
     function stack:Dropdown(text, items, get, set, enabled, info)
         local label, height, plate, _, row = beginRow(self, text, info)
         local dropdown = Widgets.Dropdown(self.parent, items, get, reloadAfter(set, info), enabled)
+        self:Track(get, reloadAfter(set, info), info, items)
         place(self, dropdown, plate, row, label, enabled)
         endRow(self, height)
         return dropdown

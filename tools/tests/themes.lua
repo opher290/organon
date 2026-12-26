@@ -23,6 +23,7 @@ assert(ns.SettingsWindow.GetTheme().name == "vanilla", "FlareUI absent: the vani
 ns = open(true)
 assert(ns.SettingsWindow.GetTheme().name == "flareui", "FlareUI loaded: the FlareUI look")
 assert(ns.SettingsWindow.IsShown(), "the window opens in the FlareUI look")
+ns.About.Show()
 local texts = table.concat(Helpers.texts(ns.SettingsWindow.GetFrame()), "\n")
 assert(texts:find("About", 1, true) and texts:find("GNU General Public License", 1, true),
     "the FlareUI look shows the same pages")

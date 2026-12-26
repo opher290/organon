@@ -256,6 +256,13 @@ local function createFrame()
     pageDivider = theme.Divider(pageArea)
     buildInfoPanel()
 
+    -- the FlareUI look opens About from its logo; the plain look has a small button instead
+    if not frame.title and ns.About then
+        local about = ns.Widgets.Button(frame, L["About"], 80, 22)
+        about:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 22, 14)
+        about:SetScript("OnClick", function() ns.About.Toggle() end)
+    end
+
     -- Close button, bottom right, like SettingsPanel (the FlareUI look has the corner X alone).
     if not layout.noCloseButton then
         local ok, close = pcall(CreateFrame, "Button", nil, frame, "UIPanelButtonTemplate")
@@ -361,7 +368,7 @@ function Window.RefreshNav()
     for _, header in pairs(headers) do header:Hide() end
     local layout = theme.layout
     local rowHeight, rowGap = layout.rowHeight or ROW, layout.rowGap or 2
-    local y, shown = 0, 0
+    local y, shown = -34, 0      -- the search box sits above the list
     for _, section in ipairs(sections) do
         if #section.nodes > 0 then
             shown = shown + 1
@@ -392,11 +399,13 @@ end
 -- The window is built on first use. If that fails, say what failed (and keep saying it) instead of leaving a half-built window
 -- that breaks on every later click.
 local buildError
+local buildSearch      -- defined with the search, further down
 local function ensureBuilt()
     if frame then return end
     local ok, err = pcall(function()
         createFrame()
         buildSections()
+        buildSearch()
         restorePosition()
     end)
     if not ok then
@@ -445,6 +454,19 @@ local function layoutHeader(node, holder)
     holder:SetPoint("BOTTOMRIGHT", pageArea, "BOTTOMRIGHT", 0, 0)
 end
 
+-- builds a page's rows once; "selected" names the page meanwhile (sections remember their fold under it)
+function Window.BuildPage(node, page)
+    if page.built then return end
+    page.built = true
+    local before = selected
+    selected = node.name
+    local ok, err = pcall(node.build, page.content)
+    if not ok then geterrorhandler()(err) end
+    -- a page that used a Stack closes its last open section box
+    if page.content.stack then page.content.stack:EndSection() end
+    selected = before
+end
+
 function Window.Select(name)
     ensureBuilt()
     local node = byKey[name]
@@ -457,13 +479,7 @@ function Window.Select(name)
     end
     layoutHeader(node, page.holder)
     resetInfo()
-    if not page.built then
-        page.built = true
-        local ok, err = pcall(node.build, page.content)
-        if not ok then geterrorhandler()(err) end
-        -- a page that used a Stack closes its last open section box
-        if page.content.stack then page.content.stack:EndSection() end
-    end
+    Window.BuildPage(node, page)
     page.holder:Show()
     if page.content.stack then page.content.stack:Refresh() end
     if page.content.Remeasure then page.content:Remeasure() end
@@ -479,8 +495,111 @@ function Window.Rebuild(name)
     if page then
         page.holder:Hide()
         pageFrames[name] = nil
+        ns.Widgets.IndexForget(name)
     end
     Window.Select(name)
+end
+
+-- Search ---------------------------------------------------------------------------------------
+-- Typing in the box above the page list shows every option whose title, text, tags, section or page holds the
+-- words; clicking a result opens its page. Every page is built (hidden) the first time, so each option is known.
+local searchBox, resultsFrame
+local resultRows = {}
+local ROW_H = 36
+
+function Window.BuildAll()
+    for _, section in ipairs(sections or {}) do
+        for _, node in ipairs(section.nodes) do
+            local page = pageFrames[node.name] or createPage(node)
+            Window.BuildPage(node, page)
+        end
+    end
+end
+
+local function matches(entry, words)
+    local hay = ((entry.title or "") .. " " .. (entry.desc or "") .. " " .. (entry.section or "") .. " " ..
+        (entry.page or "") .. " " .. table.concat(entry.tags or {}, " ")):lower()
+    for _, word in ipairs(words) do
+        if not hay:find(word, 1, true) then return false end
+    end
+    return true
+end
+
+local function resultRow(i)
+    if resultRows[i] then return resultRows[i] end
+    local row = CreateFrame("Button", nil, resultsFrame)
+    row:SetHeight(ROW_H)
+    row:SetPoint("TOPLEFT", resultsFrame, "TOPLEFT", 8, -34 - (i - 1) * (ROW_H + 2))
+    row:SetPoint("TOPRIGHT", resultsFrame, "TOPRIGHT", -8, -34 - (i - 1) * (ROW_H + 2))
+    row.hover = row:CreateTexture(nil, "BACKGROUND")
+    row.hover:SetAllPoints()
+    row.hover:SetColorTexture(0.65, 0.49, 0.27, 0.26)
+    row.hover:Hide()
+    row.title = ns.Skin.CreateLabel(row, "heading", "")
+    row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 10, -4)
+    row.path = ns.Skin.CreateLabel(row, "body", "")
+    row.path:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 10, 4)
+    row:SetScript("OnEnter", function() row.hover:Show() end)
+    row:SetScript("OnLeave", function() row.hover:Hide() end)
+    row:SetScript("OnClick", function()
+        ns.Sounds.Play("click")
+        if searchBox then searchBox:SetText("") end
+        Window.Select(row.page)
+    end)
+    resultRows[i] = row
+    return row
+end
+
+function Window.Search(text)
+    if not (frame and resultsFrame) then return end
+    text = (text or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    if text == "" then
+        resultsFrame:Hide()
+        if selected then Window.Select(selected) end
+        return
+    end
+    Window.BuildAll()
+    for _, page in pairs(pageFrames) do page.holder:Hide() end
+    local words = {}
+    for word in text:gmatch("%S+") do words[#words + 1] = word end
+    local found = 0
+    for _, entry in ipairs(ns.Widgets.index) do
+        if matches(entry, words) and found < 40 then
+            found = found + 1
+            local row = resultRow(found)
+            row.page = entry.page
+            row.title:SetText(entry.title or "")
+            row.path:SetText(entry.page .. (entry.section and (" > " .. entry.section) or ""))
+            row:Show()
+        end
+    end
+    for i = found + 1, #resultRows do resultRows[i]:Hide() end
+    resultsFrame.heading:SetText(found > 0 and L["%d found for \"%s\""]:format(found, text) or L["Nothing found."])
+    if pageIcon then pageIcon.Hide() end
+    pageTitle:SetText(L["Search"])
+    pageDesc:SetText("")
+    resultsFrame:Show()
+end
+
+buildSearch = function()
+    local layout = theme.layout
+    resultsFrame = CreateFrame("Frame", nil, pageArea)
+    resultsFrame:SetAllPoints(pageArea)
+    resultsFrame:SetFrameLevel(pageArea:GetFrameLevel() + 5)
+    resultsFrame.heading = ns.Skin.CreateLabel(resultsFrame, "body", "")
+    resultsFrame.heading:SetPoint("TOPLEFT", resultsFrame, "TOPLEFT", 10, -90)
+    resultsFrame:Hide()
+    local ok, box = pcall(CreateFrame, "EditBox", nil, nav, "SearchBoxTemplate")
+    if not (ok and type(box) == "table") then
+        ok, box = pcall(CreateFrame, "EditBox", nil, nav, "InputBoxTemplate")
+    end
+    if not (ok and type(box) == "table") then return end
+    box:SetSize((layout.navWidth or NAV_WIDTH) - (layout.navInset or 24) - 6, 22)
+    box:SetPoint("TOPLEFT", nav, "TOPLEFT", 8, -4)
+    box:SetAutoFocus(false)
+    box:SetScript("OnTextChanged", function(self) Window.Search(self:GetText()) end)
+    box:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
+    searchBox = box
 end
 
 function Window.Show(name)

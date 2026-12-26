@@ -488,9 +488,7 @@ local function onModifiedClick(link)
     if not markKeyDown() then return end
     local id = C_Item.GetItemInfoInstant and C_Item.GetItemInfoInstant(link)
     if not id then return end
-    local mark = ns.JunkRules.CycleMark(id)
-    local texts = { junk = L["%s marked as junk."], keep = L["%s marked to keep."] }
-    ns:Print(string.format(texts[mark or "none"] or L["%s mark cleared."], link))
+    ns.JunkLists.Click(id, link)
     Window.Refresh()
 end
 

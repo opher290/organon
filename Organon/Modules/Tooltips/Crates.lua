@@ -91,9 +91,9 @@ function Crates.Options(bundles, priceOf)
 end
 
 local ICON = {
-    g = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:2:0|t",
-    s = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t",
-    c = "|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t",
+    g = "|TInterface\\MoneyFrame\\UI-GoldIcon:14:14:0:0|t",
+    s = "|TInterface\\MoneyFrame\\UI-SilverIcon:14:14:0:0|t",
+    c = "|TInterface\\MoneyFrame\\UI-CopperIcon:14:14:0:0|t",
 }
 function Crates.Money(copper)
     copper = math.floor(copper + 0.5)
@@ -101,6 +101,7 @@ function Crates.Money(copper)
     local parts = {}
     if g > 0 then parts[#parts + 1] = g .. ICON.g end
     if s > 0 or g > 0 then parts[#parts + 1] = s .. ICON.s end
+    -- always end on copper, like Auctionator's own lines, so the right edges line up
     parts[#parts + 1] = c .. ICON.c
     return table.concat(parts, " ")
 end

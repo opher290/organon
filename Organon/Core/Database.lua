@@ -49,6 +49,7 @@ local DEFAULTS = {
         markClick = false,    -- a modifier click marks an item
         markKey = "ctrl-alt", -- which one: "ctrl-alt", "ctrl-shift", "alt-shift" or "ctrl-alt-shift"
         markButton = false,   -- FlareUI's bags only: a coin button under the bag buttons; drop an item on it to mark it
+        markList = "junk",    -- the list the key click and the coin button add to: "junk", "keep" or "auto"
         marks = {},           -- [itemID] = "junk" | "keep", for every character
         hidden = {},          -- [itemID] = true: never listed again
         incinerator = {       -- the Junk Incinerator: off until the player turns it on

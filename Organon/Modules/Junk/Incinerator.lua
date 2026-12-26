@@ -148,7 +148,7 @@ function Inc.RegisterPopups()
         timeout = 0, whileDead = 1, hideOnEscape = 1,
     }
     StaticPopupDialogs["ORGANON_INCINERATE_AUTO"] = {
-        text = L["Always incinerate %s?\nIt is destroyed on your next key press or click whenever it is in your bags. Take it off the list in the bag menu or the Junk Incinerator settings."],
+        text = L["Always incinerate %s?\nIt is destroyed on your next click whenever it is in your bags. Take it off the list in the bag menu or the Junk Incinerator settings."],
         button1 = L["Add to list"],
         button2 = L["Just this once"],
         OnAccept = function(_, data) Inc.Add(data.id) end,
@@ -213,12 +213,12 @@ end
 
 -- Make room when full -------------------------------------------------------------------------------
 -- With the bags full, clicking an item in the loot window first destroys one listed stack (the auto-incinerate list
--- first, then the cheapest marked or grey junk worth less than the loot), so the click loots into the freed slot.
+-- cheapest marked or grey junk worth less than the loot), so the click loots into the freed slot.
 -- The game takes a delete from an addon only inside a click, so this runs in the loot button's PreClick, as
 -- FlareUI's "Delete junk when full" does. It stands down while that FlareUI option is on, so two stacks never go.
 function Inc.MakeRoomOn()
     local c = cfg()
-    return c ~= nil and c.enabled == true and c.makeRoom == true
+    return c ~= nil and c.makeRoom == true
 end
 
 
@@ -309,26 +309,14 @@ function Inc.MakeRoom(index)
     if lastRoom.slot == index and lastRoom.link == link and now - lastRoom.time < 1.5 then return end
     local itemID = link and C_Item.GetItemInfoInstant(link)
     if not itemID or hasRoomFor(itemID) then return end
-    -- one stack: the list first, else the cheapest junk worth less than the loot
-    local c = cfg()
-    local bag, slot, name
-    local first, last = bagRange()
-    for b = first, last do
-        for sl = 1, (C_Container.GetContainerNumSlots(b) or 0) do
-            local info = C_Container.GetContainerItemInfo(b, sl)
-            if not bag and info and not info.isLocked and c.list[info.itemID] and ns.JunkRules.GetMark(info.itemID) ~= "keep" then
-                bag, slot, name = b, sl, info.hyperlink
-            end
-        end
-    end
-    if not bag then
-        local cheapest = ns.JunkRules.Cheapest(1)[1]
-        if not cheapest then return end
-        local _, _, quantity = GetLootSlotInfo(index)
-        local sell = select(11, C_Item.GetItemInfo(itemID))
-        if type(sell) ~= "number" or cheapest.value >= sell * (tonumber(quantity) or 1) then return end
-        bag, slot, name = cheapest.bag, cheapest.slot, cheapest.link
-    end
+    -- one stack: the cheapest of your junk (marked or grey), only if it is worth less than the loot. The
+    -- auto-incinerate list is a different job (items you never want to carry) and is not touched here.
+    local cheapest = ns.JunkRules.Cheapest(1)[1]
+    if not cheapest then return end
+    local _, _, quantity = GetLootSlotInfo(index)
+    local sell = select(11, C_Item.GetItemInfo(itemID))
+    if type(sell) ~= "number" or cheapest.value >= sell * (tonumber(quantity) or 1) then return end
+    local bag, slot, name = cheapest.bag, cheapest.slot, cheapest.link
     C_Container.PickupContainerItem(bag, slot)
     local id = cursorItem()
     if id then DeleteCursorItem() end
@@ -350,33 +338,15 @@ local function roomAcquired(a, b)
     item:HookScript("PreClick", roomClick)
 end
 
--- Listed items in the bags go on the player's next key press or click: that is a real input, which the game lets
--- destroy an item (an event or a timer is not).
+-- Listed items in the bags go on the player's next mouse click: that is a real input, which the game lets destroy an
+-- item (an event or a timer is not). Keys are never listened to: a key frame could swallow the player's keys.
 local function startClickSweep()
     local function onInput()
         if Inc.Enabled() and Inc.Pending() > 0 then
             Inc.Sweep()
-            if Inc.ArmKeys then Inc.ArmKeys() end
         end
     end
     if _G.WorldFrame and _G.WorldFrame.HookScript then _G.WorldFrame:HookScript("OnMouseDown", onInput) end
-    -- A frame that sees key presses and lets them go on to the game, only while a listed item waits in the bags and
-    -- never in a fight (letting keys through is refused to addons in combat, and the frame would swallow them).
-    local keys = CreateFrame("Frame", "Organon_IncineratorKeys", UIParent)
-    keys:SetScript("OnKeyDown", onInput)
-    function Inc.ArmKeys()
-        if not keys.EnableKeyboard then return end
-        local want = Inc.Enabled() and not InCombatLockdown() and Inc.Pending() > 0
-        if want then
-            if keys.SetPropagateKeyboardInput then keys:SetPropagateKeyboardInput(true) end
-            keys:EnableKeyboard(true)
-        else
-            keys:EnableKeyboard(false)
-        end
-    end
-    ns:RegisterEvent("BAG_UPDATE_DELAYED", Inc.ArmKeys)
-    ns:RegisterEvent("PLAYER_REGEN_ENABLED", Inc.ArmKeys)
-    ns:RegisterEvent("PLAYER_REGEN_DISABLED", function() if keys.EnableKeyboard then keys:EnableKeyboard(false) end end)
     ns:RegisterEvent("GLOBAL_MOUSE_DOWN", onInput)
     local box = _G.LootFrame and _G.LootFrame.ScrollBox
     if box and ScrollUtil and ScrollUtil.AddAcquiredFrameCallback then
@@ -558,42 +528,86 @@ end
 
 -- Lit while an item is carried over the bag button: a soft gold glow on the bag picture inside the ring, over the
 -- picture and under the ring's own rim, round like the button.
+local NUDGE_UP = 3   -- UI units, about 5 screen pixels
 local function innerGlow(portrait)
     if portrait.organonGlow then return portrait.organonGlow end
-    -- on a frame of its own, above the button's picture whatever layer that is on
-    local holder = CreateFrame("Frame", nil, portrait)
+    -- Blizzard draws the bag picture on the bag frame's PortraitContainer, which sits far above the button itself
+    -- (level 401 against 3): the incinerator's frame goes above that, on the bag frame, over the button's place.
+    local parent = (portrait.GetParent and portrait:GetParent()) or portrait
+    if type(parent) ~= "table" or not parent.CreateTexture then parent = portrait end
+    local holder = CreateFrame("Frame", nil, parent)
     holder:SetAllPoints(portrait)
-    holder:SetFrameLevel((portrait:GetFrameLevel() or 1) + 10)
+    local level = tonumber(portrait:GetFrameLevel()) or 1
+    local container = parent.PortraitContainer
+    if type(container) == "table" and container.GetFrameLevel then level = math.max(level, tonumber(container:GetFrameLevel()) or 0) end
+    holder:SetFrameLevel(level + 5)
     holder:EnableMouse(false)
-    local glow = holder:CreateTexture(nil, "OVERLAY", nil, 7)
-    glow:SetPoint("CENTER")
-    glow:SetBlendMode("ADD")
-    -- the glow FlareUI gives its own bag orbs (SetHighlightAtlas "bag-border-highlight", Blizzard's art), drawn
-    -- round and inside the ring: the circle mask keeps its square corners off the bag picture's edge
-    if ns.Atlas.Exists("bag-border-highlight") then
-        glow:SetAtlas("bag-border-highlight")
-    else
-        glow:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.5)
+    -- the picture's own area is the bag's picture texture, so the oven lands exactly where the bag was drawn
+    local pic = type(container) == "table" and (container.portrait or container.Portrait or container.Icon)
+    if type(pic) ~= "table" or not pic.GetObjectType or pic:GetObjectType() ~= "Texture" then pic = nil end
+    -- the picture is nudged up a little: the bag's own picture sits low in the ring for the oven's shape
+    local function fit(texture, inset)
+        inset = inset or 0
+        if pic then
+            texture:SetPoint("TOPLEFT", pic, "TOPLEFT", inset, NUDGE_UP - inset)
+            texture:SetPoint("BOTTOMRIGHT", pic, "BOTTOMRIGHT", -inset, NUDGE_UP + inset)
+        else texture:SetPoint("CENTER"); texture.fallback = true end
     end
-    local mask = holder.CreateMaskTexture and holder:CreateMaskTexture()
-    if type(mask) == "table" then
-        mask:SetAtlas("CircleMaskScalable")
-        mask:SetAllPoints(glow)
-        glow:AddMaskTexture(mask)
+    local function round(texture)
+        local mask = holder.CreateMaskTexture and holder:CreateMaskTexture()
+        if type(mask) == "table" then
+            mask:SetAtlas("CircleMaskScalable")
+            mask:SetAllPoints(texture)
+            texture:AddMaskTexture(mask)
+        end
+    end
+    -- the incinerator's picture over the bag's, round
+    local oven = holder:CreateTexture(nil, "OVERLAY", nil, 5)
+    oven:SetTexture(ICON)
+    oven:SetTexCoord(0.1, 0.9, 0.1, 0.9)   -- past the icon's own dark border
+    fit(oven)
+    round(oven)
+    oven:Hide()
+    -- and the glow: only the picture's dark inner edge turns gold. A ring of small soft gold dots hugs the inside of the
+    -- circle (the icon stays uncovered); they are placed once the picture's size is known, and it breathes while lit
+    local glow = CreateFrame("Frame", nil, holder)
+    glow:SetAllPoints(holder)
+    glow:SetFrameLevel(holder:GetFrameLevel() + 1)
+    glow:EnableMouse(false)
+    glow.dots = {}
+    local DOTS = 96   -- two rings of 48: a bright one on the very edge, a softer one just inside
+    for i = 1, DOTS do
+        local t = glow:CreateTexture(nil, "OVERLAY", nil, 6)
+        t:SetBlendMode("ADD")
+        if t.SetAtlas then t:SetAtlas("CircleMaskScalable") end
+        t:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], i <= DOTS / 2 and 0.9 or 0.5)
+        glow.dots[i] = t
+    end
+    function glow.Layout(width)
+        local dot = width * 0.2
+        local half = #glow.dots / 2
+        for i, t in ipairs(glow.dots) do
+            local outer = i <= half
+            local n = outer and i - 1 or i - 1 - half
+            local angle = n / half * 2 * math.pi
+            local radius = width / 2 - dot * (outer and 0.4 or 0.85)
+            t:ClearAllPoints()
+            t:SetSize(dot, dot)
+            t:SetPoint("CENTER", glow.oven, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
+        end
     end
     glow:Hide()
-    -- the incinerator's own picture over the bag's, round, while it is lit
-    local oven = holder:CreateTexture(nil, "OVERLAY", nil, 6)
-    oven:SetTexture(ICON)
-    oven:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    oven:SetPoint("CENTER")
-    local ovenMask = holder.CreateMaskTexture and holder:CreateMaskTexture()
-    if type(ovenMask) == "table" then
-        ovenMask:SetAtlas("CircleMaskScalable")
-        ovenMask:SetAllPoints(oven)
-        oven:AddMaskTexture(ovenMask)
+    if glow.CreateAnimationGroup then
+        local ok, group = pcall(glow.CreateAnimationGroup, glow)
+        if ok and type(group) == "table" and group.CreateAnimation then
+            local alpha = group:CreateAnimation("Alpha")
+            if alpha and alpha.SetFromAlpha then
+                alpha:SetFromAlpha(1); alpha:SetToAlpha(0.55); alpha:SetDuration(0.6)
+                if group.SetLooping then group:SetLooping("BOUNCE") end
+                glow.pulse = group
+            end
+        end
     end
-    oven:Hide()
     glow.oven = oven
     portrait.organonGlow = glow
     return glow
@@ -602,15 +616,22 @@ end
 local function lightPortrait(portrait, on)
     local glow = innerGlow(portrait)
     if on then
-        -- sized when it lights, the button's size is only known once it is laid out
-        local w, h = tonumber(portrait:GetWidth()) or 0, tonumber(portrait:GetHeight()) or 0
-        if w < 8 then w = 76 end
-        if h < 8 then h = w end
-        local k = 0.8
-        glow:SetSize(w * k, h * k)
-        glow.oven:SetSize(w * 0.7, h * 0.7)
+        -- without the bag's picture to follow, sized from the button once it is laid out
+        local oven = glow.oven
+        if oven.fallback then
+            local w = tonumber(portrait:GetWidth()) or 0
+            if w < 8 then w = 76 end
+            oven:SetSize(w * 0.9, w * 0.9)
+        end
+        local width = tonumber(oven:GetWidth()) or 0
+        if width < 8 then width = (tonumber(portrait:GetWidth()) or 0) * 0.9 end
+        if width < 8 then width = 68 end
+        glow.Layout(width)
     end
     glow:SetShown(on and true or false)
+    if glow.pulse then
+        if on then glow.pulse:Play() else glow.pulse:Stop() end
+    end
     glow.oven:SetShown(on and true or false)
 end
 
@@ -705,14 +726,71 @@ function Inc.Update()
     if not Inc.Enabled() then Inc.Arm(false) end
 end
 
+-- Diagnostic: "/organon bagbutton" prints what the bag portrait button reports; hold an item over the button you mean
+-- and wait four seconds, and it also names what the mouse is really over. "light" forces the glow on for six seconds.
+local function describe(frame)
+    if type(frame) ~= "table" then return "nil" end
+    local name = frame.GetDebugName and frame:GetDebugName() or (frame.GetName and frame:GetName()) or "?"
+    local w = frame.GetWidth and frame:GetWidth()
+    local h = frame.GetHeight and frame:GetHeight()
+    return string.format("%s [%s] %sx%s shown=%s mouse=%s level=%s", tostring(name),
+        frame.GetObjectType and frame:GetObjectType() or "?", tostring(w and math.floor(w) or "?"), tostring(h and math.floor(h) or "?"),
+        tostring(frame.IsShown and frame:IsShown()), tostring(frame.IsMouseEnabled and frame:IsMouseEnabled()),
+        tostring(frame.GetFrameLevel and frame:GetFrameLevel()))
+end
+
+local function diagnose(rest)
+    local c = cfg() or {}
+    ns:Print("incinerator enabled", tostring(c.enabled), "placement", tostring(Inc.Placement()), "portraitMode", tostring(portraitMode()),
+        "carrying", tostring((cursorItem())))
+    local shown = {}
+    for _, frame in ipairs(bagFrames()) do
+        if frame:IsShown() then
+            shown[#shown + 1] = frame
+            ns:Print("bag frame", describe(frame))
+            ns:Print("  PortraitButton", describe(frame.PortraitButton), "hooked", tostring(frame.PortraitButton and frame.PortraitButton.organonIncinerator))
+            ns:Print("  PortraitContainer", describe(frame.PortraitContainer))
+            local c = frame.PortraitContainer
+            local pic = type(c) == "table" and (c.portrait or c.Portrait or c.Icon)
+            ns:Print("  bag picture texture", type(pic) == "table" and pic.GetObjectType and (pic:GetObjectType() .. " " .. math.floor(pic:GetWidth() or 0) .. "x" .. math.floor(pic:GetHeight() or 0)) or "not found (the oven is sized from the button)")
+            local glow = frame.PortraitButton and frame.PortraitButton.organonGlow
+            ns:Print("  glow", glow and ("exists shown=" .. tostring(glow:IsShown())) or "not made yet")
+        end
+    end
+    if string.lower(rest or "") == "light" then
+        for _, frame in ipairs(shown) do
+            if frame.PortraitButton then lightPortrait(frame.PortraitButton, true) end
+        end
+        ns:Print("forced on for six seconds")
+        C_Timer.After(6, function()
+            for _, frame in ipairs(shown) do if frame.PortraitButton then lightPortrait(frame.PortraitButton, false) end end
+        end)
+        return
+    end
+    ns:Print("Hold an item over the bag button now; reading in 4 seconds.")
+    C_Timer.After(4, function()
+        local foci = GetMouseFoci and GetMouseFoci() or { GetMouseFocus and GetMouseFocus() }
+        for i, f in ipairs(foci) do
+            ns:Print("mouse is over", i, describe(f))
+            local parent = f and f.GetParent and f:GetParent()
+            if parent then ns:Print("  parent", describe(parent)) end
+        end
+        for _, frame in ipairs(shown) do
+            local p = frame.PortraitButton
+            if p then ns:Print("PortraitButton IsMouseOver", tostring(p.IsMouseOver and p:IsMouseOver()), "carrying", tostring((cursorItem()))) end
+        end
+    end)
+end
+
 function Inc.Start()
+    if ns.commands then ns.commands.bagbutton = diagnose end
     Inc.RegisterPopups()
     ns:RegisterEvent("CURSOR_CHANGED", function()
         if armed and cursorItem() then Inc.Prompt() end
         -- the bag button stays lit only while an item is carried over it
         if not cursorItem() then
             for _, frame in ipairs(bagFrames and bagFrames() or {}) do
-                if frame.PortraitButton and frame.PortraitButton.organonGlow then frame.PortraitButton.organonGlow:Hide(); frame.PortraitButton.organonGlow.oven:Hide() end
+                if frame.PortraitButton and frame.PortraitButton.organonGlow then frame.PortraitButton.organonGlow:Hide(); frame.PortraitButton.organonGlow.oven:Hide(); local g = frame.PortraitButton.organonGlow; if g.pulse then g.pulse:Stop() end end
             end
         end
     end)

@@ -19,6 +19,7 @@ local function settings() return ns.db and ns.db.junk end
 local NEXT = { [false] = "junk", junk = "keep", keep = false }
 
 function Rules.GetMark(id)
+    Rules.Migrate()
     local s = settings()
     return s and s.marks[id] or nil
 end
@@ -38,9 +39,19 @@ function Rules.CycleMark(id)
 end
 
 -- Hidden stacks (middle click in the window): never listed again, account-wide.
+-- It is the same as marking the item to keep: there is one keeper list. Items hidden by an older version are moved
+-- onto it the first time they are read.
 function Rules.Hide(id)
+    Rules.SetMark(id, "keep")
+end
+
+function Rules.Migrate()
     local s = settings()
-    if s and type(id) == "number" then s.hidden[id] = true end
+    if not s or not s.hidden then return end
+    for id in pairs(s.hidden) do
+        if s.marks[id] == nil then s.marks[id] = "keep" end
+    end
+    wipe(s.hidden)
 end
 
 function Rules.ClearHidden()
@@ -74,6 +85,7 @@ end
 -- else a record { bag, slot, id, link, icon, count, quality, value, confirm }.
 -- confirm: a second Ctrl+click is needed (anything above grey).
 function Rules.Check(bag, slot)
+    Rules.Migrate()
     local s = settings()
     local info = C_Container.GetContainerItemInfo(bag, slot)
     if not info or not info.itemID or info.isLocked then return nil end

@@ -1,4 +1,4 @@
--- /organon opens the window on About, which shows the version, the license and the privacy statement.
+-- /organon about opens the About card, which shows the version, the license and the privacy statement.
 local Helpers = dofile("tools/tests/helpers.lua")
 
 local env, ns = Helpers.load("Organon")
@@ -10,6 +10,7 @@ assert(env.SLASH_ORGANON1 == "/organon", "the slash command name")
 env.SlashCmdList.ORGANON("")
 assert(ns.SettingsWindow.IsShown(), "/organon opens the window")
 
+ns.About.Show()
 local frame = ns.SettingsWindow.GetFrame()
 local text = table.concat(Helpers.texts(frame), "\n")
 assert(text:find("Version", 1, true) and text:find("0.1.0", 1, true), "the version comes from the .toc")
