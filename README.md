@@ -47,6 +47,8 @@ filters for the stock group browser. no second list, no new art. the browser sta
 - inline filter: a filter button in the toolbar beside the activity dropdown. its menu holds groups (role
   available, has a tank, has a healer, no bosses defeated), players (tank, healer, damage, and which classes
   to show) and playstyle.
+- remember playstyle: create listing's playstyle dropdown gains a remember my choice box, so your pick is there next
+  time.
 
 ### bags & looting
 
@@ -60,7 +62,8 @@ cheapest of it, only if it is worth less than the loot. it never touches the mar
   on the second.
 - middle click puts an item on marked for keepsake.
 - an incinerate button sits above the overlay when something is marked for destroy. each click destroys one
-  stack, after a confirmation. the game allows one delete per click, so it can't be faster than that.
+  stack at once. you are asked only when you put an item on the list. the game allows one delete per click, so it
+  can't be faster than that.
 - scale, icon size, spacing, growth, fading and the rest are in edit mode, in the overlay's own settings.
 - grey items only by default. green and better are never listed. quest items and equipment sets are left alone.
 - if auctionator is loaded it can price by the last scan instead of the vendor.
@@ -83,8 +86,11 @@ items.
 
 ### tooltips
 
-waylaid crates: hover a crate and a favor line shows the cheapest way to fill it, priced from auctionator's last
-scan. hold shift to list everything it takes, cheapest first. needs auctionator.
+both need auctionator, and both are off until you turn them on.
+
+- waylaid crate prices: hover a crate and a favor line shows the cheapest item that fills it, priced from
+  auctionator's last scan. an option lets shift list everything the crate takes, cheapest first.
+- craftsman's writs: hover a writ and a line shows auctionator's price for the item it asks for.
 
 ### quality of life
 
