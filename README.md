@@ -5,7 +5,7 @@
 
 ---
 
-wow forever stuff made with claude. built from the source, made to look native.
+open source, built from the source, forever. made with claude.
 
 ## what it is
 
