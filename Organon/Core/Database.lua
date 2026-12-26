@@ -22,12 +22,14 @@ local DEFAULTS = {
     },
     convenience = {       -- Quality of Life > Convenience
         editModeNudge = false,  -- the positioning controls (X, Y, Undo, arrow keys) on Blizzard's and FlareUI's Edit Mode frames; Organon's own frames always have them
-        nudgeDistance = false,  -- distance badges at the four edges of the selected frame
+        nudgeDistance = false,  -- distance badges inside the four edges of the selected frame
         nudgeCenter = false,    -- Center H and Center V buttons
         nudgeMirror = false,    -- the Mirror button
     },
     tooltips = {          -- Tooltips > Content: off until the player turns it on
         waylaidCratesAll = false, -- always list every option, not only on Shift
+        craftsmansWrits = false, -- hover a Craftsman's Writ: the Auction price of the item it asks for
+        writItems = {},         -- item name -> item ID, learnt the first time the game resolves it
         waylaidCrates = false,  -- hover a Waylaid Crate: the cheapest item to fill it, from Auctionator
     },
     junk = {              -- the Junk window: off until the player turns it on

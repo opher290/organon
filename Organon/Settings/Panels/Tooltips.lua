@@ -39,6 +39,20 @@ local allPreview = P.New(function(canvas)
     return H
 end)
 
+local writPreview = P.New(function(canvas)
+    local w = math.min(250, canvas.width)
+    local x = math.floor((canvas.width - w) / 2)
+    local H = 68
+    canvas:Fill("bg", x, 0, w, H, 0.03, 0.03, 0.03, 0.95)
+    canvas:Outline("edge", x, 0, w, H, 0.32, 0.30, 0.27, 1)
+    canvas:Text("name", L["Craftsman's Writ: Dark Leather Shoulders"], x + 8, 8, "small", { 0.2, 0.55, 1 })
+    canvas:Text("vendor", L["Vendor"], x + 8, 28, "small", GOLD)
+    canvas:Text("vendorp", "1c", x + w - 8, 28, "small", WHITE, "RIGHT")
+    canvas:Text("sell", L["Craftsman's Writ"], x + 8, 46, "small", GOLD)
+    canvas:Text("sellp", "2s 0c", x + w - 8, 46, "small", WHITE, "RIGHT")
+    return H
+end)
+
 ns.SettingsUI.AddPage(L["Tooltips"], function(content)
     local stack = ns.Widgets.Stack(content, { x = 8, y = -8 })
     stack:Section(L["Content"])
@@ -55,6 +69,12 @@ ns.SettingsUI.AddPage(L["Tooltips"], function(content)
             desc = L["Holding Shift over a crate also lists every item it takes, cheapest first, under the Favor line. Off: the Favor line alone shows."],
             default = L["Off"], child = true, needs = L["Waylaid Crate Prices"], preview = allPreview, previewHeight = 88,
             isDisabled = function() return not ns.WaylaidCrates.IsEnabled() end,
+        })
+    stack:Checkbox(L["Craftsman's Writs"],
+        function() return ns.db.tooltips.craftsmansWrits == true end,
+        function(value) ns.db.tooltips.craftsmansWrits = value end, true, {
+            desc = L["Items tooltips: hover a Craftsman's Writ and a Craftsman's Writ line shows Auctionator's price for the item it asks for. Needs Auctionator."],
+            default = L["Off"], needs = "Auctionator", preview = writPreview, previewHeight = 68,
         })
     if not ns.WaylaidCrates.HasAuctionator() then
         stack:Paragraph(L["Auctionator is not loaded, so crate tooltips have no prices."])

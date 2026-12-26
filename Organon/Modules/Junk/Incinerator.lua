@@ -145,7 +145,7 @@ function Inc.RegisterPopups()
         timeout = 0, whileDead = 1, hideOnEscape = 1,
     }
     StaticPopupDialogs["ORGANON_INCINERATE_AUTO"] = {
-        text = L["Add %s to the Marked for Destroy list?\nWhenever it is in your bags it is destroyed with the Incinerate button on the Make Room Overlay, one stack per click (the game allows one delete per click). Take it off the list in the bag menu or the Junk Incinerator settings."],
+        text = L["Add %s to the Marked for Destroy list?\nWhenever it is in your bags it is destroyed with the Incinerate button on the Make Room Overlay, one stack per click (the game allows one delete per click). Take it off the list on the Bags & Looting page."],
         button1 = L["Add to list"],
         button2 = L["Just this once"],
         OnAccept = function(_, data) Inc.Add(data.id) end,

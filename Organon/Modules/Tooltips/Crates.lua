@@ -143,6 +143,43 @@ function Crates.Decorate(tooltip, name, shift)
     return true
 end
 
+-- Craftsman's Writs: "Craftsman's Writ: <item>" asks for one copy of <item>; show its Auction price.
+local function writsEnabled()
+    return ns.db and ns.db.tooltips and ns.db.tooltips.craftsmansWrits == true
+end
+function Crates.WritsEnabled() return writsEnabled() end
+
+function Crates.WritItem(name)
+    if type(name) ~= "string" then return nil end
+    local item = name:match("^%s*[Cc]raftsman'?s Writ:%s*(.-)%s*$")
+    if not item or item == "" then return nil end
+    return item
+end
+
+function Crates.ResolveItemID(itemName)
+    local known = ns.db.tooltips.writItems
+    if type(known) == "table" and known[itemName] then return known[itemName] end
+    local id
+    if C_Item and C_Item.GetItemInfoInstant then id = C_Item.GetItemInfoInstant(itemName) end
+    if not id and GetItemInfoInstant then id = GetItemInfoInstant(itemName) end
+    if type(id) == "number" then
+        if type(known) ~= "table" then known = {}; ns.db.tooltips.writItems = known end
+        known[itemName] = id
+        return id
+    end
+end
+
+-- Adds the Craftsman's Writ line; returns true when it did.
+function Crates.DecorateWrit(tooltip, name, priceOf)
+    if not writsEnabled() then return false end
+    local item = Crates.WritItem(name)
+    if not item then return false end
+    local id = Crates.ResolveItemID(item)
+    local price = id and (priceOf or auctionPrice)(id)
+    tooltip:AddDoubleLine(L["Craftsman's Writ"], price and Crates.Money(price) or L["no price"], 1, 0.82, 0, 1, 1, 1)
+    return true
+end
+
 -- Another addon adds "Item ID" before we run; move that line back to the bottom.
 local function keepItemIDLast(tooltip)
     local name = tooltip.GetName and tooltip:GetName()
@@ -179,12 +216,12 @@ end
 
 local function onItemTooltip(tooltip, data)
     if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
-    if not enabled() then return end
+    if not enabled() and not writsEnabled() then return end
     local id = data and data.id
     local name = id and itemName(id)
     if (not name or name:sub(1, 1) == "[") and tooltip.GetItem then name = tooltip:GetItem() end
     local all = ns.db.tooltips.waylaidCratesAll == true and IsShiftKeyDown and IsShiftKeyDown()
-    local ok = Crates.Decorate(tooltip, name, all)
+    local ok = Crates.Decorate(tooltip, name, all) or Crates.DecorateWrit(tooltip, name)
     if ok then keepItemIDLast(tooltip); tooltip.organonCrate = true; tooltip:Show() end
 end
 

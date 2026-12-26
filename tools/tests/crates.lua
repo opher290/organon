@@ -30,3 +30,15 @@ Helpers.hoverAll(frame)
 local text = table.concat(Helpers.texts(frame), "\n")
 assert(text:find("Waylaid Crate Prices", 1, true) and text:find("Hold Shift to show more details", 1, true), "page and preview")
 print("PASS: Waylaid Crates")
+-- Craftsman's Writs
+assert(C.WritItem("Craftsman's Writ: Dark Leather Shoulders") == "Dark Leather Shoulders", "writ name")
+assert(not C.WritItem("Waylaid Crate: Apprentice Ore"), "not a writ")
+env.GetItemInfoInstant = function(name) return name == "Dark Leather Shoulders" and 777 or nil end
+prices[777] = 200
+local wl = {}
+local wtip = { AddDoubleLine = function(_, a, b) wl[#wl + 1] = a .. "|" .. b end }
+assert(not C.DecorateWrit(wtip, "Craftsman's Writ: Dark Leather Shoulders"), "writs off by default")
+ns.db.tooltips.craftsmansWrits = true
+assert(C.DecorateWrit(wtip, "Craftsman's Writ: Dark Leather Shoulders") and #wl == 1 and wl[1]:find("Craftsman's Writ|", 1, true), "writ line")
+assert(ns.db.tooltips.writItems["Dark Leather Shoulders"] == 777, "name learnt")
+print("PASS: Craftsman's Writs")

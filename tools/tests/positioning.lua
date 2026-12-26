@@ -68,7 +68,7 @@ ns.LibEditMode.isEditing = true
 ns.db.convenience.nudgeDistance = true
 local okDraw, errDraw = pcall(ns.Positioning.DrawZones, frameAt(500, 300))
 ns.db.convenience.nudgeDistance = false
-assert(okDraw, "zones draw: " .. tostring(errDraw))
+assert(okDraw, "badges draw: " .. tostring(errDraw))
 for _, key in ipairs({ "nudgeDistance", "nudgeCenter", "nudgeMirror" }) do
     assert(ns.Positioning.Option(key) == false, key .. " is off by default")
     ns.db.convenience[key] = true

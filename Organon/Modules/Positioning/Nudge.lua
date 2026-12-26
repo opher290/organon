@@ -163,17 +163,35 @@ local function allowed(frame)
     return Positioning.OthersEnabled()
 end
 
--- Zones: rulers along the top and left of the screen with a band for each frame's span, and red gap lines from the
--- selected frame to its nearest neighbour (or the screen edge) in each direction, with the gap in pixels.
-local zones   -- the overlay frame, built on first use
+-- is Edit Mode open? (Blizzard's manager, or Organon's / FlareUI's library when it is the one editing)
+local function editing()
+    local manager = _G.EditModeManagerFrame
+    if manager and manager.IsShown and manager:IsShown() then return true end
+    if lib and lib.isEditing then return true end
+    local flare = flareLib()
+    return flare and flare.isEditing or false
+end
+
+-- Distance badges: one small number just inside each edge of the selected frame, the free space in pixels to the next
+-- frame (or the screen edge) on that side, with a tooltip naming both. Measured between the frames themselves, not
+-- between the boxes Edit Mode draws around them.
+local zones   -- the badge layer, built on first use
+
+-- left, right, bottom, top of a frame, in UIParent units
+local function boundsOf(frame)
+    local l, r, b, t = frame:GetLeft(), frame:GetRight(), frame:GetBottom(), frame:GetTop()
+    if not (l and r and b and t) then return end
+    local k = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    return l * k, r * k, b * k, t * k
+end
+
 local function otherFrames(except)
     local seen, list = {}, {}
     local function add(frame)
         if type(frame) ~= "table" or frame == except or seen[frame] or not frame.GetLeft then return end
         seen[frame] = true
         if frame.IsShown and not frame:IsShown() then return end
-        local l, r, b, t = frame:GetLeft(), frame:GetRight(), frame:GetBottom(), frame:GetTop()
-        if l and r and b and t and r > l and t > b then list[#list + 1] = frame end
+        if boundsOf(frame) then list[#list + 1] = frame end
     end
     local manager = _G.EditModeManagerFrame
     if manager and type(manager.registeredSystemFrames) == "table" then
@@ -185,6 +203,26 @@ local function otherFrames(except)
     return list
 end
 
+-- what to call a frame in a tooltip
+local function nameOf(frame)
+    if type(frame) ~= "table" then return L["another frame"] end
+    local name = frame.editModeName
+    if not name and frame.GetSystemName then
+        local ok, value = pcall(frame.GetSystemName, frame)
+        if ok then name = value end
+    end
+    name = name or frame.systemNameString
+    if not name and lib and lib.frameSelections and lib.frameSelections[frame] then name = lib.frameSelections[frame].system end
+    if not name then
+        local flare = flareLib()
+        local selection = flare and flare.frameSelections and flare.frameSelections[frame]
+        name = selection and (selection.system or selection.name)
+    end
+    if type(name) ~= "string" or name == "" then name = frame.GetName and frame:GetName() end
+    if type(name) ~= "string" or name == "" then name = L["another frame"] end
+    return name
+end
+
 -- a frame made from one of Blizzard's own templates; a plain frame if the client does not have it
 local function blizzardFrame(parent, template)
     local ok, frame = pcall(CreateFrame, "Frame", nil, parent, template)
@@ -192,15 +230,17 @@ local function blizzardFrame(parent, template)
     return CreateFrame("Frame", nil, parent), false
 end
 
-local EDIT_BLUE = { 0.35, 0.72, 1 }   -- the blue of Edit Mode's own selection outlines
-
 local function buildZones()
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:SetAllPoints(UIParent)
     frame:SetFrameStrata("FULLSCREEN")
     frame:EnableMouse(false)
     frame.pool, frame.used = {}, 0
-    local function item(self)
+    function frame:Reset()
+        for _, entry in ipairs(self.pool) do entry.tag:Hide() end
+        self.used = 0
+    end
+    function frame:Label(text, x, y, tip)
         self.used = self.used + 1
         local entry = self.pool[self.used]
         if not entry then
@@ -211,28 +251,19 @@ local function buildZones()
                 back:SetAllPoints()
                 back:SetColorTexture(0.05, 0.04, 0.03, 0.9)
             end
-            entry = { tex = self:CreateTexture(nil, "ARTWORK"), tag = tag, text = tag:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall") }
+            entry = { tag = tag, text = tag:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall") }
             entry.text:SetPoint("CENTER")
+            tag:EnableMouse(true)
+            tag:SetScript("OnEnter", function(self)
+                if not self.tip then return end
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
+                GameTooltip:Show()
+            end)
+            tag:SetScript("OnLeave", function() GameTooltip:Hide() end)
             self.pool[self.used] = entry
         end
-        return entry
-    end
-    function frame:Reset()
-        for _, entry in ipairs(self.pool) do entry.tex:Hide() entry.tag:Hide() end
-        self.used = 0
-    end
-    function frame:Rect(r, g, b, a, left, bottom, width, height)
-        local entry = item(self)
-        entry.tex:SetColorTexture(r, g, b, a)
-        entry.tex:ClearAllPoints()
-        entry.tex:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left, bottom)
-        entry.tex:SetSize(math.max(width, 1), math.max(height, 1))
-        entry.tex:Show()
-        entry.tag:Hide()
-    end
-    function frame:Label(text, x, y)
-        local entry = item(self)
-        entry.tex:Hide()
+        entry.tag.tip = tip
         entry.text:SetText(text)
         entry.tag:ClearAllPoints()
         entry.tag:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
@@ -243,52 +274,41 @@ local function buildZones()
     return frame
 end
 
--- is Edit Mode open? (Blizzard's manager, or Organon's / FlareUI's library when it is the one editing)
-local function editing()
-    local manager = _G.EditModeManagerFrame
-    if manager and manager.IsShown and manager:IsShown() then return true end
-    if lib and lib.isEditing then return true end
-    local flare = flareLib()
-    return flare and flare.isEditing or false
-end
-
 local function drawZones(selected)
     zones = zones or buildZones()
     zones:Reset()
-    if not selected or not selected:GetLeft() or not editing() then return end
+    if not selected or not editing() or not Positioning.Option("nudgeDistance") then return end
+    local l, r, b, t = boundsOf(selected)
+    if not l then return end
     local u = UIParent:GetEffectiveScale()
     local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
-    local function box(frame)   -- left, right, bottom, top in UIParent units
-        local k = frame:GetEffectiveScale() / u
-        return frame:GetLeft() * k, frame:GetRight() * k, frame:GetBottom() * k, frame:GetTop() * k
-    end
-    local others = otherFrames(selected)
-    local l, r, b, t = box(selected)
-    if not Positioning.Option("nudgeDistance") then return end
     local cx, cy = (l + r) / 2, (b + t) / 2
     local left, right, down, up = 0, sw, 0, sh    -- nearest limits, starting at the screen edges
-    for _, frame in ipairs(others) do
-        local ol, orr, ob, ot = box(frame)
+    local leftOf, rightOf, downOf, upOf          -- the frames they belong to (nil: the screen edge)
+    for _, frame in ipairs(otherFrames(selected)) do
+        local ol, orr, ob, ot = boundsOf(frame)
         if ob < t and ot > b then
-            if orr <= l and orr > left then left = orr end
-            if ol >= r and ol < right then right = ol end
+            if orr <= l and orr > left then left, leftOf = orr, frame end
+            if ol >= r and ol < right then right, rightOf = ol, frame end
         end
         if ol < r and orr > l then
-            if ot <= b and ot > down then down = ot end
-            if ob >= t and ob < up then up = ob end
+            if ot <= b and ot > down then down, downOf = ot, frame end
+            if ob >= t and ob < up then up, upOf = ob, frame end
         end
     end
-    -- one badge at the middle of each edge, just outside the frame: the free space to the next frame or screen edge
-    local OUT = 14
-    local function badge(size, x, y)
-        if size >= 1 then zones:Label(tostring(round(size * u, 0)), x, y) end
+    local me = nameOf(selected)
+    local function badge(size, x, y, other, edge)
+        local pixels = math.max(round(size * u, 0), 0)
+        local to = other and nameOf(other) or edge
+        zones:Label(tostring(pixels), x, y, string.format(L["%d pixels between %s and %s."], pixels, me, to))
     end
-    badge(l - left, l - OUT - 8, cy)
-    badge(right - r, r + OUT + 8, cy)
-    badge(up - t, cx, t + OUT)
-    badge(b - down, cx, b - OUT)
+    local inX = math.min(24, (r - l) / 2)
+    local inY = math.min(14, (t - b) / 2)
+    badge(l - left, l + inX, cy, leftOf, L["the left edge of the screen"])
+    badge(right - r, r - inX, cy, rightOf, L["the right edge of the screen"])
+    badge(up - t, cx, t - inY, upOf, L["the top edge of the screen"])
+    badge(b - down, cx, b + inY, downOf, L["the bottom edge of the screen"])
 end
-
 Positioning.DrawZones = drawZones   -- exposed for the tests
 local function hideZones() if zones then zones:Reset() end end
 
@@ -416,10 +436,10 @@ local function show(frame, dialog)
     bar:ClearAllPoints()
     bar:Layout()
     local k = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-    local roomy = (frame:GetWidth() or 0) * k >= 260 and (frame:GetHeight() or 0) * k >= (bar.barHeight or 90) + 24
-    local gap = Positioning.Option("nudgeDistance") and 30 or 4   -- room for the distance badge on that edge
+    local roomy = (frame:GetWidth() or 0) * k >= 260 and (frame:GetHeight() or 0) * k >= (bar.barHeight or 90) + (Positioning.Option("nudgeDistance") and 48 or 24)
+    local gap = 4
     if roomy then
-        bar:SetPoint("BOTTOM", frame, "BOTTOM", 0, 10)
+        bar:SetPoint("BOTTOM", frame, "BOTTOM", 0, Positioning.Option("nudgeDistance") and 34 or 10)   -- above the bottom badge
     else
         local bottom = frame:GetBottom()
         if bottom and bottom * frame:GetEffectiveScale() < 90 then

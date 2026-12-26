@@ -31,23 +31,21 @@ local nudgePreview = P.New(function(canvas)
 end)
 
 -- small previews for the three extras
-local function frameBox(canvas, x, y, w, h, key)
-    canvas:Fill("frame" .. key, x, y, w, h, 0.18, 0.32, 0.38, 0.9)
-    canvas:Outline("frameline" .. key, x, y, w, h, 0.35, 0.72, 1, 1)
-end
 local function badge(canvas, key, text, cx, cy)
     canvas:Fill("badge" .. key, cx - 14, cy - 9, 28, 18, 0.03, 0.03, 0.03, 0.95, "OVERLAY")
     canvas:Outline("badgeline" .. key, cx - 14, cy - 9, 28, 18, 0.54, 0.43, 0.23, 1)
     canvas:Text("badgetext" .. key, text, cx, cy - 5, "small", WHITE, "CENTER")
 end
 local distancePreview = P.New(function(canvas)
-    local cx = canvas.width / 2
-    frameBox(canvas, cx - 50, 40, 100, 40, "a")
-    badge(canvas, "n", "24", cx, 24)
-    badge(canvas, "e", "310", cx + 82, 60)
-    badge(canvas, "s", "7", cx, 98)
-    badge(canvas, "w", "120", cx - 82, 60)
-    return 120
+    local w, h = math.min(200, canvas.width - 20), 74
+    local x = math.floor((canvas.width - w) / 2)
+    canvas:Fill("frame", x, 8, w, h, 0.18, 0.32, 0.38, 0.9)
+    canvas:Outline("frameline", x, 8, w, h, 0.35, 0.72, 1, 1)
+    badge(canvas, "n", "24", x + w / 2, 22)
+    badge(canvas, "e", "310", x + w - 26, 45)
+    badge(canvas, "s", "0", x + w / 2, 68)
+    badge(canvas, "w", "120", x + 26, 45)
+    return 90
 end)
 local function redButtons(canvas, labels, y)
     local w = math.min(250, canvas.width)
@@ -88,8 +86,8 @@ ns.SettingsUI.AddPage(L["Quality of Life"], function(content)
             })
     end
     option("nudgeDistance", L["Show gaps between frames"],
-        L["Shows a small number on each side of the selected frame: the free space in pixels to the next frame or the edge of the screen."],
-        distancePreview, 120)
+        L["Shows a small number just inside each edge of the selected frame: the free space in pixels to the next frame or the edge of the screen. Hover a number to see which frame it is measured to."],
+        distancePreview, 90)
     option("nudgeCenter", L["Centering buttons"],
         L["Adds Center H and Center V buttons to the bar. Each puts the frame on the middle of the screen along that axis."],
         centerPreview, 46)
