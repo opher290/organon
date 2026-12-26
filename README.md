@@ -13,8 +13,14 @@ organon is an addon for world of warcraft: forever. it is built exclusively from
 it looks and feels as though it were part of the game, and it tweaks things in the ways they should have been.
 
 ## true north
+
 a quiet set of corrections to the interface. each one starts as a single small irritation, worked over until the
 fix looks like something the game always had. if it still looks added, it isn't finished.
+
+## status
+
+a prototype. it works in the game today, it moves quickly, and there are no releases yet. the version stays at
+0.1.0 while it settles. needs world of warcraft: forever (interface 16001).
 
 ## the name
 
@@ -76,6 +82,19 @@ x and y in pixels from the centre of the screen, arrow keys (1 pixel, shift 10),
 its own option: distance between (the free space to the next frame), center h and center v, and a mirror
 helper. an option, turned on in quality of life > convenience.
 
+## commands
+
+- `/organon` opens the settings.
+- `/organon version` prints the version.
+- `/organon junk reset` puts the junk window back where it started.
+- `/organon help` lists them.
+
+## good to know
+
+- the language filter in looking for group isn't built. the game's search sends no language to filter on.
+- the game blocks addons from deleting items on their own, so the incinerator always waits for a click.
+- settings are saved in `OrganonDB`, in your own saved variables. delete that file to start over.
+
 ## on principle
 
 no telemetry. nothing leaves your machine. no custom art: if blizzard drew it, we use it. no patching of other
@@ -88,6 +107,17 @@ in game. `/organon` opens the settings.
 
 it stands alone. two optional pairings: flareui, for the matching look and its edit mode frames, and auctionator,
 for junk and waylaid crate prices.
+
+## feedback
+
+bugs and ideas are welcome as [issues](https://github.com/opher290/organon/issues). see
+[`CONTRIBUTING.md`](CONTRIBUTING.md) before sending code.
+
+## credits
+
+[LibEditMode](https://github.com/p3lim-wow/LibEditMode) by p3lim is bundled unmodified, under its own license
+(`Organon/Libs/LibEditMode/LICENSE.txt`). the look is borrowed with affection from flareui, which organon only
+checks for and never uses.
 
 ## license
 
