@@ -59,7 +59,7 @@ rest are in edit mode, in the window's own settings.
 
 - ctrl + click deletes a stack.
 - a white or marked item turns red on the first click and goes on the second.
-- middle click hides an item for good.
+- middle click marks an item to keep: never listed, never destroyed.
 - grey items only by default. green and better are never listed. quest items and equipment sets are left alone.
 - if auctionator is loaded it can price by the last scan instead of the vendor.
 - turning it on switches off the junk deleting of flareui, polestar and ellesmereui, so only one of them is at
@@ -70,10 +70,11 @@ them, and it destroys them, always after a confirmation. it lives in the bag's p
 button. the game won't let an addon delete on its own, so listed items go on your next click. it works without
 the make room overlay. both are off until you turn them on.
 
-**lists** is where you say what each item is: auto-incinerate, marked as junk, marked to keep, hidden from the
-window. marking is a key click on an item in your bags, loot or a chat link: once for junk, twice to keep, a third
-time clears it. with flareui's bags there is also a small coin button for it. you can also drop an item on the
-box in the list, and take one off with its red cross.
+**lists** is where you say what each item is: auto-incinerate (destroyed on your next click), marked as junk
+(always listed) and marked to keep (never listed, never destroyed). marking is a key click on an item in your
+bags, loot or a chat link: once for junk, twice to keep, a third time clears it. with flareui's bags there is
+also a small coin button for it. you can also drop an item on the box in the list, and take one off with its red
+cross.
 
 ### tooltips
 
