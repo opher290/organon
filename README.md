@@ -50,8 +50,11 @@ filters for the stock group browser. no second list, no new art. the browser sta
 
 ### bags & looting
 
-a small window for the cheapest junk in your bags. scale, icon size, spacing, growth, fading and the rest are in
-edit mode, in the window's own settings.
+three separate things that sit close together. junk is for vendoring. the incinerator is for destroying. make room
+is for full bags.
+
+**junk** is a small window for the cheapest junk in your bags, the things you mean to sell. scale, icon size,
+spacing, growth, fading and the rest are in edit mode, in the window's own settings.
 
 - ctrl + click deletes a stack.
 - a white or marked item turns red on the first click and goes on the second.
@@ -62,12 +65,14 @@ edit mode, in the window's own settings.
 marking is a key click on an item in your bags, loot or a chat link: once for junk, twice to keep, a third time
 clears it. with flareui's bags there is also a small coin button for it.
 
-the incinerator destroys an item on purpose, always after a confirmation, and can remember what should go the
-moment it reaches your bags. it lives in the bag's portrait menu, or beside the sort button. the game won't let
-an addon delete on its own, so listed items go on your next click. an option makes room when the bags are full:
-a loot click first destroys a listed stack, or the cheapest junk worth less than the loot.
+**the incinerator** is for the items you don't think are worth carrying at all, not even to a vendor. you list
+them, and it destroys them, always after a confirmation. it lives in the bag's portrait menu, or beside the sort
+button. the game won't let an addon delete on its own, so listed items go on your next click.
 
-lists keeps all of it in one place: auto-incinerate, marked as junk, marked to keep, hidden from the window.
+**make room** is for when your bags are full. a loot click first destroys the least valuable thing for you, so
+you can loot without sifting through the bags. it is its own option and doesn't touch the junk window.
+
+**lists** keeps it all in one place: auto-incinerate, marked as junk, marked to keep, hidden from the window.
 drop an item on the box to add it, take one off with its red cross.
 
 ### tooltips
