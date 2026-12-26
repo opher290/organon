@@ -50,33 +50,30 @@ filters for the stock group browser. no second list, no new art. the browser sta
 
 ### bags & looting
 
-three separate things that sit close together. junk is for vendoring. the incinerator is for destroying. make room
-is for full bags.
+three separate things that sit close together: make room, the incinerator, and the lists that tie them together.
 
-**junk** is a small window for the cheapest junk in your bags, the things you mean to sell. scale, icon size,
-spacing, growth, fading and the rest are in edit mode, in the window's own settings.
+**make room** is for a full bag, so you needn't sift through it. a small window lists your cheapest junk (marked
+or grey). with the bags full, a loot click first destroys the cheapest of it, only if it is worth less than the
+loot. one switch turns on both the window and the loot click. scale, icon size, spacing, growth, fading and the
+rest are in edit mode, in the window's own settings.
 
 - ctrl + click deletes a stack.
 - a white or marked item turns red on the first click and goes on the second.
 - middle click hides an item for good.
 - grey items only by default. green and better are never listed. quest items and equipment sets are left alone.
 - if auctionator is loaded it can price by the last scan instead of the vendor.
-
-marking is a key click on an item in your bags, loot or a chat link: once for junk, twice to keep, a third time
-clears it. with flareui's bags there is also a small coin button for it.
+- turning it on switches off the junk deleting of flareui, polestar and ellesmereui, so only one of them is at
+  work. turning it off puts them back.
 
 **the incinerator** is for the items you don't think are worth carrying at all, not even to a vendor. you list
 them, and it destroys them, always after a confirmation. it lives in the bag's portrait menu, or beside the sort
-button. the game won't let an addon delete on its own, so listed items go on your next click.
+button. the game won't let an addon delete on its own, so listed items go on your next click. it works without
+make room. both are off until you turn them on.
 
-**make room** is for when your bags are full. a loot click destroys your cheapest junk first (marked or grey, and
-only if it is worth less than the loot), so you can loot without sifting through the bags. it uses your junk marks, so marked
-items are fair game, but it works without the incinerator and without the junk window showing. turning it on switches off the junk deleting of flareui, polestar
-and ellesmereui, so only one of them is at work. the incinerator and make room are separate options, both off
-until you turn them on.
-
-**lists** keeps it all in one place: auto-incinerate, marked as junk, marked to keep, hidden from the window.
-drop an item on the box to add it, take one off with its red cross.
+**lists** is where you say what each item is: auto-incinerate, marked as junk, marked to keep, hidden from the
+window. marking is a key click on an item in your bags, loot or a chat link: once for junk, twice to keep, a third
+time clears it. with flareui's bags there is also a small coin button for it. you can also drop an item on the
+box in the list, and take one off with its red cross.
 
 ### tooltips
 
