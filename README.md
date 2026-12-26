@@ -10,6 +10,11 @@ it looks and feels as though it were part of the game, and it tweaks things in t
 
 wow forever stuff made with claude. built from the source, made to look native.
 
+## what it is
+
+a quiet set of corrections to the interface. each one starts as a single small irritation, worked over until the
+fix looks like something the game always had. if it still looks added, it isn't finished.
+
 ## the name
 
 *organon* (/ˈɔːr.ɡə.nɒn/ · or-guh-non), from the ancient greek ὄργανον, órganon: "instrument," "tool,"
