@@ -5,13 +5,14 @@
 
 ---
 
-organon is an addon for world of warcraft: forever. it is built exclusively from blizzard's own ui atlas, so
-it looks and feels as though it were part of the game, and it tweaks things in the ways they should have been.
-
 wow forever stuff made with claude. built from the source, made to look native.
 
 ## what it is
 
+organon is an addon for world of warcraft: forever. it is built exclusively from blizzard's own ui atlas, so
+it looks and feels as though it were part of the game, and it tweaks things in the ways they should have been.
+
+## true north
 a quiet set of corrections to the interface. each one starts as a single small irritation, worked over until the
 fix looks like something the game always had. if it still looks added, it isn't finished.
 
