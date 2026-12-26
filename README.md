@@ -50,31 +50,36 @@ filters for the stock group browser. no second list, no new art. the browser sta
 
 ### bags & looting
 
-three separate things that sit close together: the make room overlay, the incinerator, and the lists that tie them together.
+two things that sit close together: the make room overlay, and the lists that feed it.
 
-**the make room overlay** is for a full bag, so you needn't sift through it. a small window lists your cheapest junk (marked
-or grey). with the bags full, a loot click first destroys the cheapest of it, only if it is worth less than the
-loot. one switch turns on both the window and the loot click. scale, icon size, spacing, growth, fading and the
-rest are in edit mode, in the window's own settings.
+**the make room overlay** is for a full bag, so you needn't sift through it. a small window lists your cheapest
+junk: grey items, and anything on the marked for vendor list. with the bags full, a loot click first destroys the
+cheapest of it, only if it is worth less than the loot. it never touches the marked for keepsake list.
 
-- ctrl + click deletes a stack.
-- a white or marked item turns red on the first click and goes on the second.
-- middle click marks an item to keep: never listed, never destroyed.
+- ctrl + click deletes a stack. a white item, or one marked for vendor, turns red on the first click and goes
+  on the second.
+- middle click puts an item on marked for keepsake.
+- an incinerate button sits above the overlay when something is marked for destroy. each click destroys one
+  stack, after a confirmation. the game allows one delete per click, so it can't be faster than that.
+- scale, icon size, spacing, growth, fading and the rest are in edit mode, in the overlay's own settings.
 - grey items only by default. green and better are never listed. quest items and equipment sets are left alone.
 - if auctionator is loaded it can price by the last scan instead of the vendor.
-- turning it on switches off the junk deleting of flareui, polestar and ellesmereui, so only one of them is at
-  work. turning it off puts them back.
+- off until you turn it on. while it is on it switches off the junk deleting of flareui, polestar and
+  ellesmereui, so only one of them is at work. turning it off puts them back.
 
-**the incinerator** is for the items you don't think are worth carrying at all, not even to a vendor. you list
-them, and it destroys them, always after a confirmation. it lives in the bag's portrait menu, or beside the sort
-button. the game won't let an addon delete on its own, so listed items go on your next click. it works without
-the make room overlay. both are off until you turn them on.
+**lists** is where you say what each item is, in three ways:
 
-**lists** is where you say what each item is: auto-incinerate (destroyed on your next click), marked as junk
-(always listed) and marked to keep (never listed, never destroyed). marking is a key click on an item in your
-bags, loot or a chat link: once for junk, twice to keep, a third time clears it. with flareui's bags there is
-also a small coin button for it. you can also drop an item on the box in the list, and take one off with its red
-cross.
+- marked for destroy: destroyed with the overlay's incinerate button.
+- marked for vendor: listed in the overlay and sold by auto-vendor.
+- marked for keepsake: never offered by the overlay, never destroyed, never auto-vendored.
+
+an item goes on a list with a key click in your bags, loot or a chat link, or with flareui's small coin button,
+onto the list chosen in a dropdown. clicking it again takes it off. you can also drop an item on the box in the
+list, and take one off with its red cross.
+
+**auto-vendor** (off by default) sells everything marked for vendor when you open a vendor, up to 12 stacks per
+visit, which is what the game's buyback holds. hold shift to skip it. flareui's own auto-sell still handles grey
+items.
 
 ### tooltips
 
@@ -99,7 +104,7 @@ helper. an option, turned on in quality of life > convenience.
 ## good to know
 
 - the language filter in looking for group isn't built. the game's search sends no language to filter on.
-- the game blocks addons from deleting items on their own, so the incinerator always waits for a click.
+- the game blocks addons from deleting items on their own, so the incinerate button destroys one stack per click.
 - settings are saved in `OrganonDB`, in your own saved variables. delete that file to start over.
 
 ## on principle
