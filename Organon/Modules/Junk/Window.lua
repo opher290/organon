@@ -252,6 +252,8 @@ function Window.EditSettings(lib)
     return rows
 end
 
+local incButton
+
 local function build()
     local ok, f = pcall(CreateFrame, "Frame", "OrganonJunkWindow", UIParent, "BackdropTemplate")
     frame = (ok and type(f) == "table") and f or CreateFrame("Frame", "OrganonJunkWindow", UIParent)
@@ -261,6 +263,26 @@ local function build()
     freeText:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 0, 4)
     freeText:SetShadowOffset(1, -1)
     freeText:Hide()
+    -- listed items cannot be destroyed without a click, so the overlay carries a button: one click, one stack
+    local okb, btn = pcall(CreateFrame, "Button", nil, frame, "UIPanelButtonTemplate")
+    if not (okb and type(btn) == "table") then btn = CreateFrame("Button", nil, frame) end
+    incButton = btn
+    incButton:SetSize(110, 22)
+    incButton:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", 0, 2)
+    if incButton.SetText then incButton:SetText(L["Incinerate"]) end
+    incButton:SetScript("OnClick", function()
+        if ns.Incinerator then ns.Incinerator.Sweep() end
+        Window.Refresh()
+    end)
+    incButton:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L["Incinerate"])
+        GameTooltip:AddLine(L["Destroys one stack from your Marked for Destroy list per click. The game allows only one delete per click."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    incButton:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    incButton:Hide()
     applyPosition()
     frame.editModeName = L["Junk"]
     frame:Hide()
@@ -317,6 +339,7 @@ local function wanted(list)
     local s = settings()
     if not enabled() then return false end
     if editing then return true end
+    if ns.Incinerator and ns.Incinerator.Pending() > 0 then return true end   -- listed items wait for the button
     if #list == 0 then return false end
     local rule = Window.Visibility()
     if rule == "low" then return ns.JunkRules.FreeSlots() <= (s.threshold or 4) end
@@ -405,6 +428,7 @@ local function fadeStep(elapsed)
 end
 
 Window.FadeStep = fadeStep
+function Window.IncinerateButton() return incButton end
 function Window.GetFrame() return frame end
 
 function Window.Refresh()
@@ -414,8 +438,10 @@ function Window.Refresh()
     local limit = math.max(1, math.min(MAX_CELLS, s and s.itemCount or 4))
     local list = enabled() and ns.JunkRules.Cheapest(limit) or {}
     if editing and enabled() and #list == 0 then list = SAMPLE end
-    if not enabled() or (#list == 0 and not editing) then
+    local pending = ns.Incinerator and ns.Incinerator.Pending() or 0
+    if not enabled() or (#list == 0 and pending == 0 and not editing) then
         armed = nil
+        if incButton then incButton:Hide() end
         frame:Hide()
         return
     end
@@ -432,6 +458,11 @@ function Window.Refresh()
         freeText:SetText(string.format(L["Bag slots %d/%d"], free, total))
     end
     freeText:SetShown(s.showFreeSlots == true)
+    if incButton then
+        incButton:SetText(string.format(L["Incinerate (%d)"], pending))
+        incButton:SetWidth(math.max(90, (incButton:GetFontString() and tonumber(incButton:GetFontString():GetStringWidth()) or 0) + 24))
+        incButton:SetShown(pending > 0)
+    end
     local show = wanted(list)
     target = show and 1 or fadedAlpha()
     if show and not frame:IsShown() then setAlpha(0) end

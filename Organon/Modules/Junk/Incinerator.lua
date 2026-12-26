@@ -1,5 +1,5 @@
 -- Organon: the Junk Incinerator. A way to destroy an item on purpose, always after a confirmation, and an
--- auto-incinerate list of items destroyed the moment they reach the bags.
+-- Marked for Destroy list of items destroyed the moment they reach the bags.
 --
 -- The engine (prompts, list, delete) works on any bag addon. Where the player reaches it is a placement:
 --   "menu": entries added to the portrait menu of Blizzard's bags (Sorting, Backpack, Bag 1...). FlareUI uses
@@ -29,16 +29,14 @@ local blocked = false
 
 local function cfg() return ns.db and ns.db.junk and ns.db.junk.incinerator end
 
+-- The incinerator is only the Incinerate button on the Make Room Overlay: on when the overlay is. The portrait-menu
+-- and sort-button placements are retired (Placement is always "none"), and nothing is destroyed except by that
+-- button's click (or, with bags full, the loot click of Make Room).
 function Inc.Enabled()
-    local c = cfg()
-    return c ~= nil and c.enabled == true
+    return ns.db ~= nil and ns.db.junk ~= nil and ns.db.junk.enabled == true
 end
 
-function Inc.Placement()
-    local c = cfg()
-    if c and c.placement == "sort" then return "sort" end
-    return "menu"
-end
+function Inc.Placement() return "none" end
 
 -- The list --------------------------------------------------------------------------------------
 local function itemName(id)
@@ -69,7 +67,6 @@ function Inc.Add(id)
     local c = cfg()
     if not c or type(id) ~= "number" then return end
     c.list[id] = true
-    Inc.Sweep()
 end
 
 function Inc.Remove(id)
@@ -148,7 +145,7 @@ function Inc.RegisterPopups()
         timeout = 0, whileDead = 1, hideOnEscape = 1,
     }
     StaticPopupDialogs["ORGANON_INCINERATE_AUTO"] = {
-        text = L["Always incinerate %s?\nIt is destroyed on your next click whenever it is in your bags. Take it off the list in the bag menu or the Junk Incinerator settings."],
+        text = L["Add %s to the Marked for Destroy list?\nWhenever it is in your bags it is destroyed with the Incinerate button on the Make Room Overlay, one stack per click (the game allows one delete per click). Take it off the list in the bag menu or the Junk Incinerator settings."],
         button1 = L["Add to list"],
         button2 = L["Just this once"],
         OnAccept = function(_, data) Inc.Add(data.id) end,
@@ -156,7 +153,7 @@ function Inc.RegisterPopups()
     }
 end
 
--- Auto-incinerate ---------------------------------------------------------------------------------
+-- Marked for Destroy ---------------------------------------------------------------------------------
 -- One stack per pass: the game may refuse a second delete in one go. If it refuses altogether (deleting needs a
 -- click) the stack goes back and the incinerator button deletes one on each click instead.
 local function bagRange()
@@ -202,7 +199,7 @@ function Inc.Sweep()
                     return
                 end
                 blocked = false
-                ns:Print(string.format(L["Incinerated %s (auto list)."], info.hyperlink or itemName(info.itemID)))
+                ns:Print(string.format(L["Incinerated %s (Marked for Destroy list)."], info.hyperlink or itemName(info.itemID)))
                 local left = Inc.Pending()
                 if left > 0 then ns:Print(string.format(L["%d more listed stacks: click again."], left)) end
                 return
@@ -212,7 +209,7 @@ function Inc.Sweep()
 end
 
 -- Make room when full -------------------------------------------------------------------------------
--- With the bags full, clicking an item in the loot window first destroys one listed stack (the auto-incinerate list
+-- With the bags full, clicking an item in the loot window first destroys one listed stack (the Marked for Destroy list
 -- cheapest marked or grey junk worth less than the loot), so the click loots into the freed slot.
 -- The game takes a delete from an addon only inside a click, so this runs in the loot button's PreClick, as
 -- FlareUI's "Delete junk when full" does. It stands down while that FlareUI option is on, so two stacks never go.
@@ -310,7 +307,7 @@ function Inc.MakeRoom(index)
     local itemID = link and C_Item.GetItemInfoInstant(link)
     if not itemID or hasRoomFor(itemID) then return end
     -- one stack: the cheapest of your junk (marked or grey), only if it is worth less than the loot. The
-    -- auto-incinerate list is a different job (items you never want to carry) and is not touched here.
+    -- Marked for Destroy list is a different job (items you never want to carry) and is not touched here.
     local cheapest = ns.JunkRules.Cheapest(1)[1]
     if not cheapest then return end
     local _, _, quantity = GetLootSlotInfo(index)
@@ -338,16 +335,10 @@ local function roomAcquired(a, b)
     item:HookScript("PreClick", roomClick)
 end
 
--- Listed items in the bags go on the player's next mouse click: that is a real input, which the game lets destroy an
--- item (an event or a timer is not). Keys are never listened to: a key frame could swallow the player's keys.
+-- The game lets an addon destroy an item only inside a real click (an event or a timer is not), one per click. The
+-- Incinerate button on the Make Room Overlay is that click; Make Room also hooks the loot click. No world-click or
+-- key listening: a key frame could swallow the player's keys.
 local function startClickSweep()
-    local function onInput()
-        if Inc.Enabled() and Inc.Pending() > 0 then
-            Inc.Sweep()
-        end
-    end
-    if _G.WorldFrame and _G.WorldFrame.HookScript then _G.WorldFrame:HookScript("OnMouseDown", onInput) end
-    ns:RegisterEvent("GLOBAL_MOUSE_DOWN", onInput)
     local box = _G.LootFrame and _G.LootFrame.ScrollBox
     if box and ScrollUtil and ScrollUtil.AddAcquiredFrameCallback then
         ScrollUtil.AddAcquiredFrameCallback(box, roomAcquired, Inc, true)
@@ -360,7 +351,7 @@ local function tooltip(self)
     GameTooltip:SetText(L["Junk Incinerator"], 1, 1, 1)
     GameTooltip:AddLine(L["Click it, then click an item, or drop an item on it. You are always asked first."], nil, nil, nil, true)
     local n = Inc.Count()
-    if n > 0 then GameTooltip:AddLine(string.format(L["Auto-incinerate list (%d)"], n), 0.5, 0.5, 0.5) end
+    if n > 0 then GameTooltip:AddLine(string.format(L["Marked for Destroy (%d)"], n), 0.5, 0.5, 0.5) end
     GameTooltip:Show()
 end
 
@@ -493,7 +484,7 @@ end
 
 -- The portrait button ----------------------------------------------------------------------------
 -- The round bag button is the drop target: dragging an item over it lights it up, letting go asks to incinerate
--- the item. Its menu only carries the auto-incinerate list.
+-- the item. Its menu only carries the Marked for Destroy list.
 local function portraitMode() return Inc.Enabled() and Inc.Placement() == "menu" end
 
 -- A gold ring for a round button, in the rim art of FlareUI's orbs (the same atlas Skin/Orb.lua uses), tinted gold.
@@ -655,7 +646,7 @@ function Inc.Extend(root)
     root:CreateTitle(L["Junk Incinerator"])
     local waiting = Inc.Pending()
     if waiting > 0 then
-        root:CreateButton(string.format(L["Incinerate listed items (%d)"], waiting), function() Inc.Sweep() end)
+        root:CreateButton(string.format(L["Marked for Destroyed items (%d)"], waiting), function() Inc.Sweep() end)
     end
     root:CreateButton(string.format(L["Manage list (%d)..."], Inc.Count()), function() Inc.OpenSettings() end)
 end

@@ -154,6 +154,16 @@ do
     assert(window:IsShown(), "in Edit Mode the window shows sample stacks so it can be moved")
     for _, fn in ipairs(lib.callbacks.exit) do fn() end
     assert(not window:IsShown(), "and hides again after Edit Mode")
+    -- a listed item waiting in the bags shows the Incinerate button, even with no junk to list
+    ns.db.junk.incinerator.list[99] = true
+    put(0, 1, 99, 3)
+    ns.JunkWindow.Refresh()
+    local btn = ns.JunkWindow.IncinerateButton()
+    assert(window:IsShown() and btn and btn:IsShown(), "a listed stack waiting: the overlay shows its Incinerate button")
+    ns.db.junk.incinerator.list[99] = nil
+    slots[0][1] = nil
+    ns.JunkWindow.Refresh()
+    assert(not window:IsShown() and not btn:IsShown(), "nothing waiting: overlay and button are gone")
 end
 
 -- one-click quality: with White set, a white item deletes on a single Ctrl+click
@@ -191,7 +201,7 @@ for _, flareLoaded in ipairs({ false, true }) do
     local win = ns2.SettingsWindow.GetFrame()
     Helpers.hoverAll(win)
     local text = table.concat(Helpers.texts(win), "\n")
-    for _, needle in ipairs({ "Frayed Cloak", "Marked as junk", "1s 20c", "12c", "Auctionator", "3s", "item:40", "Drop an item here to add it" }) do
+    for _, needle in ipairs({ "Frayed Cloak", "Marked for Vendor", "1s 20c", "12c", "Auctionator", "3s", "item:40", "Drop an item here to add it" }) do
         assert(text:find(needle, 1, true), "Junk preview text missing: " .. needle)
     end
 end

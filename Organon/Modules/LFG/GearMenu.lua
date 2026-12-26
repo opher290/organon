@@ -475,23 +475,33 @@ end
 
 -- /organon listing: what the Create Listing tab has for its Playstyle dropdown (for the "remember my choice" feature).
 function ns.commands.listing()
-    local frame = _G.LFGListingFrame
-    if not frame then ns:Print("LFGListingFrame is missing.") return end
-    local names = {}
-    for key, value in pairs(frame) do
+    local view = _G.LFGListingFrame and _G.LFGListingFrame.ActivityView
+    if not view then ns:Print("LFGListingFrame.ActivityView is missing.") return end
+    local lines = {}
+    for key, value in pairs(view) do
         local k = tostring(key)
-        if type(value) == "function" and (k:lower():find("playstyle") or k:lower():find("style")) then names[#names + 1] = "fn " .. k
-        elseif type(value) == "table" and value.GetObjectType then names[#names + 1] = k .. "=" .. value:GetObjectType() .. (value.GetName and value:GetName() and (" " .. value:GetName()) or "")
-        elseif k:lower():find("playstyle") or k:lower():find("style") then names[#names + 1] = k .. "=" .. tostring(value) end
+        if type(value) == "table" and value.GetObjectType then
+            lines[#lines + 1] = k .. "=" .. value:GetObjectType() .. ((value.GetName and value:GetName()) and (" " .. value:GetName()) or "")
+        elseif type(value) == "function" then lines[#lines + 1] = "fn " .. k
+        else lines[#lines + 1] = k .. "=" .. tostring(value) end
     end
-    table.sort(names)
-    ns:Print("LFGListingFrame fields (" .. #names .. "):")
-    for _, line in ipairs(names) do ns:Print("  " .. line) end
-    local mixin = frame.GetObjectType and getmetatable(frame)
-    for _, name in ipairs({ "GetPlaystyle", "SetPlaystyle", "UpdatePlaystyle", "GetGeneralPlaystyle", "SetGeneralPlaystyle" }) do
-        if type(frame[name]) == "function" then ns:Print("method:", name) end
+    table.sort(lines)
+    ns:Print("ActivityView (" .. #lines .. "):")
+    for _, line in ipairs(lines) do ns:Print("  " .. line) end
+    for key, value in pairs(view) do
+        if type(value) == "table" and value.GetMenuDescription then
+            local ok, desc = pcall(value.GetMenuDescription, value)
+            ns:Print("dropdown", tostring(key), "menu tag:", ok and desc and tostring(desc.tag) or "n/a",
+                "text:", value.GetText and tostring(value:GetText()) or "?")
+            if ok and desc and desc.EnumerateElementDescriptions then
+                for _, element in desc:EnumerateElementDescriptions() do
+                    ns:Print("   item:", element.text and tostring(element.text) or "?", "Pick:", type(element.Pick),
+                        "IsSelected:", type(element.IsSelected), "data:", tostring(element.data))
+                end
+            end
+        end
     end
-    for _, g in ipairs({ "LFGListingFrameActivityDropdown", "LFGListingFramePlaystyleDropdown", "LFGListingFrameGeneralPlaystyleDropdown" }) do
-        if _G[g] then ns:Print("global:", g) end
+    for _, name in ipairs({ "GetEntryCreationDefaultPlaystyle", "SetEntryCreationDefaultPlaystyle", "GetGeneralPlaystyle", "GetPlaystyleString" }) do
+        if C_LFGList and C_LFGList[name] then ns:Print("C_LFGList." .. name) end
     end
 end

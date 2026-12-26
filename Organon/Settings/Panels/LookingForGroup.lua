@@ -53,6 +53,18 @@ local inlinePreview = P.New(function(canvas)
     } }) + 4
 end)
 
+-- the Create Listing Playstyle dropdown with the added "Remember my choice" checkbox
+local memoryPreview = P.New(function(canvas)
+    return P.Menu(canvas, "memory", 4, { width = 200, rows = {
+        { text = L["Learning"], kind = "radio" },
+        { text = L["Relaxed"], kind = "radio", checked = true },
+        { text = L["Competitive"], kind = "radio" },
+        { text = L["Carry offered"], kind = "radio" },
+        { kind = "divider" },
+        { text = L["Remember my choice"], kind = "check", checked = ns.db.lfg.rememberPlaystyle == true, hot = true },
+    } }) + 4
+end)
+
 ns.SettingsUI.AddPage(L["Looking for Group"], function(content)
     local stack = ns.Widgets.Stack(content, { x = 8, y = -8 })
     local function gearOn() return ns.LFGGearMenu.IsEnabled() end
@@ -69,5 +81,13 @@ ns.SettingsUI.AddPage(L["Looking for Group"], function(content)
             desc = L["A Filter button in the toolbar beside the Activity dropdown (which gets a little shorter), and the refresh button moves in beside the gear. Its menu:\n* Groups: role available, has tank, has healer, no bosses defeated\n* Players: Tank, Healer, Damage, and the Classes to show\n* Playstyle: only groups of one playstyle"],
             tip = L["The button shows how many filters are on. Filters apply to Blizzard's own list, so nothing is listed twice."],
             default = L["Off"], reload = true, preview = inlinePreview, half = true,
+        })
+    stack:Section(L["Create Listing"])
+    stack:Checkbox(L["Remember playstyle"],
+        function() return ns.db.lfg.playstyleMemory == true end,
+        function(value) ns.db.lfg.playstyleMemory = value; ns.LFGPlaystyleMemory.Start() end, true, {
+            desc = L["Adds a `Remember my choice` checkbox to the bottom of the Playstyle dropdown on the Create Listing tab. While it is ticked, the playstyle you pick is saved and picked again for you on every new listing."],
+            tip = L["You can still change it any time. Untick the box to stop remembering."],
+            default = L["Off"], reload = true, preview = memoryPreview,
         })
 end, L["Interface"], "Interface\\Icons\\INV_Misc_Eye_01", L["Filters for Blizzard's Group Browser."])

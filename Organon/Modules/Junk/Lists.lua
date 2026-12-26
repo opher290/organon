@@ -10,9 +10,9 @@ local Lists = {}
 ns.JunkLists = Lists
 
 Lists.VIEWS = {
-    { id = "auto", label = L["Auto-incinerate"] },
-    { id = "junk", label = L["Marked as junk"] },
-    { id = "keep", label = L["Marked to keep"] },
+    { id = "auto", label = L["Marked for Destroy"] },
+    { id = "junk", label = L["Marked for Vendor"] },
+    { id = "keep", label = L["Marked for Keepsake"] },
 }
 
 local function settings() return ns.db and ns.db.junk end
@@ -90,7 +90,7 @@ function Lists.Has(view, id)
 end
 
 -- The key click and the coin button: put the item on the list, or take it off if it is already there.
--- Returns "added", "removed", or "asked" (the auto-incinerate list asks before it takes an item).
+-- Returns "added", "removed", or "asked" (the Marked for Destroy list asks before it takes an item).
 function Lists.Toggle(view, id, link)
     if type(id) ~= "number" then return nil end
     if Lists.Has(view, id) then

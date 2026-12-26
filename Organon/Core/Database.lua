@@ -15,6 +15,9 @@ local DEFAULTS = {
     lfg = {               -- Looking for Group: every feature is off until the player turns it on
         gearMenu = false,
         inlineFilter = false,   -- the Filter button under the dropdowns
+        playstyleMemory = false,   -- "Remember my choice" in the Create Listing Playstyle dropdown
+        rememberPlaystyle = false, -- ...and whether it is ticked
+        savedPlaystyle = nil,
         menuTag = nil,    -- learned from Blizzard's gear menu the first time it opens
     },
     convenience = {       -- Quality of Life > Convenience
@@ -49,6 +52,7 @@ local DEFAULTS = {
         markClick = false,    -- a modifier click marks an item
         markKey = "ctrl-alt", -- which one: "ctrl-alt", "ctrl-shift", "alt-shift" or "ctrl-alt-shift"
         markButton = false,   -- FlareUI's bags only: a coin button under the bag buttons; drop an item on it to mark it
+        autoVendor = false,   -- sell the Marked for Vendor items whenever a vendor window opens
         markList = "junk",    -- the list the key click and the coin button add to: "junk", "keep" or "auto"
         marks = {},           -- [itemID] = "junk" | "keep", for every character
         hidden = {},          -- [itemID] = true: never listed again
