@@ -89,9 +89,9 @@ scan. hold shift to list everything it takes, cheapest first. needs auctionator.
 ### quality of life
 
 edit mode nudge: positioning controls for the frame you select in edit mode, on blizzard's and flareui's frames.
-x and y in pixels from the centre of the screen, arrow keys (1 pixel, shift 10), and undo. a few extras, each
-its own option: distance between (the free space to the next frame), center h and center v, and a mirror
-helper. an option, turned on in quality of life > convenience.
+x and y in pixels from the centre of the screen, arrow keys (1 pixel, shift 10), and undo. three extras, each its
+own option: show gaps between frames (the free space to the next frame), centering buttons (center h and center
+v) and a mirror button. an option, turned on in quality of life > convenience.
 
 ## commands
 
