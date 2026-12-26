@@ -69,8 +69,11 @@ clears it. with flareui's bags there is also a small coin button for it.
 them, and it destroys them, always after a confirmation. it lives in the bag's portrait menu, or beside the sort
 button. the game won't let an addon delete on its own, so listed items go on your next click.
 
-**make room** is for when your bags are full. a loot click first destroys the least valuable thing for you, so
-you can loot without sifting through the bags. it is its own option and doesn't touch the junk window.
+**make room** is for when your bags are full. a loot click destroys your cheapest junk first (marked or grey, and
+only if it is worth less than the loot), so you can loot without sifting through the bags. it works without the
+incinerator and doesn't touch the junk window. turning it on switches off the junk deleting of flareui, polestar
+and ellesmereui, so only one of them is at work. the incinerator and make room are separate options, both off
+until you turn them on.
 
 **lists** keeps it all in one place: auto-incinerate, marked as junk, marked to keep, hidden from the window.
 drop an item on the box to add it, take one off with its red cross.
